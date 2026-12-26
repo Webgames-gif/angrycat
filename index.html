@@ -1,0 +1,4790 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>고양이를 부탁해: 도둑 생쥐단 소탕 | Please Save the Cat: Mouse Heist</title>
+  <style>
+    :root {
+      --bg-dark: #0f1324;
+      --panel: rgba(20, 26, 48, 0.92);
+      --panel-border: rgba(255, 255, 255, 0.14);
+      --gold: #fbbf24;
+      --gold-dark: #d97706;
+      --orange: #fb923c;
+      --purple: #a855f7;
+      --green: #34d399;
+      --red: #f87171;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-dark);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    }
+
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      background: radial-gradient(circle at 50% 20%, #1e2749 0%, #0d1020 100%);
+    }
+
+    /* Top HUD */
+    #top-bar {
+      position: relative;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background: rgba(12, 16, 32, 0.85);
+      border-bottom: 1px solid var(--panel-border);
+      backdrop-filter: blur(8px);
+      flex-shrink: 0;
+    }
+
+    .hud-left, .hud-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .stage-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .stage-pill .ch-tag {
+      color: var(--gold);
+    }
+
+    .stat-badge {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(255, 255, 255, 0.06);
+      padding: 5px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover { background: rgba(255, 255, 255, 0.18); }
+    .icon-btn:active { transform: scale(0.95); }
+
+    /* Canvas Container */
+    #canvas-wrap {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #gameCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #gameCanvas:active {
+      cursor: grabbing;
+    }
+
+    /* Floating skill/tip banner */
+    #skill-toast {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(251, 191, 36, 0.5);
+      color: #fef3c7;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      white-space: nowrap;
+      z-index: 15;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    #skill-toast.show {
+      opacity: 1;
+    }
+
+    /* Ammo info pill floating bottom-left inside canvas */
+    #ammo-info {
+      position: absolute;
+      bottom: 10px;
+      left: 12px;
+      background: rgba(12, 16, 32, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      padding: 6px 12px;
+      border-radius: 12px;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 10;
+      max-width: calc(100% - 24px);
+    }
+
+    #ammo-info .ammo-name {
+      font-weight: 800;
+      color: var(--gold);
+    }
+
+    #ammo-info .ammo-desc {
+      color: #cbd5e1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Live Animated Shot Tutorial Modal */
+    #tutCanvas {
+      width: 100%;
+      max-width: 390px;
+      height: auto;
+      border-radius: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: linear-gradient(180deg, #172042 0%, #2d264f 78%, #252030 78%, #1a1624 100%);
+      margin: 10px auto 12px;
+      display: block;
+    }
+
+    .tut-tabs {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .tut-tab {
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06);
+      color: #cbd5e1;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .tut-tab.active {
+      background: var(--gold);
+      color: #1c1917;
+      border-color: var(--gold);
+    }
+
+    /* Mobile Portrait -> Landscape Rotate Prompt */
+    #rotateOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(10, 14, 30, 0.96);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+    }
+
+    #rotateOverlay.show {
+      display: flex;
+    }
+
+    .rotate-box {
+      max-width: 320px;
+      background: linear-gradient(180deg, #1b2240 0%, #12172d 100%);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      border-radius: 22px;
+      padding: 26px 20px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+
+    .rotate-icon {
+      font-size: 52px;
+      display: inline-block;
+      margin-bottom: 10px;
+      animation: tiltPhone 1.8s ease-in-out infinite;
+    }
+
+    @keyframes tiltPhone {
+      0%, 20% { transform: rotate(0deg); }
+      55%, 80% { transform: rotate(-90deg); }
+      100% { transform: rotate(0deg); }
+    }
+
+    /* Built-in CSS 90-deg Software Landscape Mode (works even when auto-rotate/fullscreen is blocked) */
+    body.force-landscape #app {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 100vh;
+      height: 100vw;
+      transform: translate(-50%, -50%) rotate(90deg);
+      transform-origin: center center;
+    }
+
+    body.force-landscape #top-bar,
+    body.landscape-compact #top-bar { padding: 4px 10px; }
+    body.force-landscape #bottom-bar,
+    body.landscape-compact #bottom-bar { padding: 4px 10px; }
+    body.force-landscape .action-btn,
+    body.landscape-compact .action-btn { padding: 6px 10px; font-size: 11px; }
+    body.force-landscape .stage-pill,
+    body.force-landscape .stat-badge,
+    body.landscape-compact .stage-pill,
+    body.landscape-compact .stat-badge { padding: 3px 8px; font-size: 11px; }
+    body.force-landscape .icon-btn,
+    body.landscape-compact .icon-btn { padding: 4px 8px; font-size: 11px; }
+    body.force-landscape #ammo-info,
+    body.landscape-compact #ammo-info { bottom: 6px; left: 10px; padding: 4px 10px; font-size: 11px; }
+
+    /* Ultra-compact modals in short landscape screens so NOTHING ever clips */
+    body.force-landscape .overlay,
+    body.landscape-compact .overlay { padding: 8px; }
+    body.force-landscape .card,
+    body.landscape-compact .card {
+      max-width: 560px;
+      max-height: 94%;
+      padding: 12px 16px;
+      border-radius: 16px;
+    }
+    body.force-landscape .version-tag,
+    body.landscape-compact .version-tag { margin-bottom: 4px; padding: 2px 8px; font-size: 10px; }
+    body.force-landscape .title-main,
+    body.landscape-compact .title-main { font-size: 19px; }
+    body.force-landscape .title-sub,
+    body.landscape-compact .title-sub { margin: 2px 0 8px; font-size: 10px; }
+    body.force-landscape .hero-art,
+    body.landscape-compact .hero-art { display: none; }
+    body.force-landscape .desc-text,
+    body.landscape-compact .desc-text { font-size: 12px; margin: 0 0 8px; line-height: 1.35; }
+    body.force-landscape .shot-legend,
+    body.landscape-compact .shot-legend {
+      grid-template-columns: repeat(2, 1fr);
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+    body.force-landscape .legend-item,
+    body.landscape-compact .legend-item { padding: 5px 8px; font-size: 11px; }
+    body.force-landscape .legend-item span,
+    body.landscape-compact .legend-item span { font-size: 10px; }
+    body.force-landscape .stars-big,
+    body.landscape-compact .stars-big { font-size: 28px; margin: 4px 0; }
+    body.force-landscape .result-stats,
+    body.landscape-compact .result-stats { padding: 7px; margin: 6px 0 10px; }
+    body.force-landscape .result-stat-box strong,
+    body.landscape-compact .result-stat-box strong { font-size: 15px; }
+    body.force-landscape .btn-primary,
+    body.landscape-compact .btn-primary { padding: 9px 14px; font-size: 14px; }
+    body.force-landscape .btn-row,
+    body.landscape-compact .btn-row { margin-top: 6px; gap: 8px; }
+    body.force-landscape .btn-secondary,
+    body.landscape-compact .btn-secondary { padding: 8px 10px; font-size: 12px; }
+    body.force-landscape .stage-cell,
+    body.landscape-compact .stage-cell { padding: 6px 2px; }
+
+    /* Bottom Action Bar */
+    #bottom-bar {
+      position: relative;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      background: rgba(12, 16, 32, 0.92);
+      border-top: 1px solid var(--panel-border);
+      flex-shrink: 0;
+    }
+
+    .bar-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .action-btn {
+      border: none;
+      border-radius: 12px;
+      padding: 9px 13px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: transform 0.1s ease, filter 0.15s ease, opacity 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .action-btn:active { transform: scale(0.95); }
+    .action-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .btn-neutral {
+      background: rgba(255, 255, 255, 0.11);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+
+    .btn-ad-aim {
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      color: #fff;
+      box-shadow: 0 3px 12px rgba(139, 92, 246, 0.35);
+    }
+
+    .btn-ad-aim.active {
+      background: linear-gradient(135deg, #10b981, #059669);
+      box-shadow: 0 3px 12px rgba(16, 185, 129, 0.35);
+    }
+
+    .btn-ad-ammo {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: #fff;
+      box-shadow: 0 3px 12px rgba(245, 158, 11, 0.35);
+    }
+
+    /* Overlays & Modals */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 40;
+      background: rgba(8, 11, 24, 0.82);
+      backdrop-filter: blur(6px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .hidden,
+    .overlay.hidden {
+      display: none !important;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 460px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, #1b2240 0%, #12172d 100%);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 22px;
+      padding: 22px 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      text-align: center;
+    }
+
+    .card-wide {
+      max-width: 680px;
+    }
+
+    .version-tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--gold);
+      background: rgba(251, 191, 36, 0.14);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+      letter-spacing: 0.4px;
+    }
+
+    .title-main {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 900;
+      line-height: 1.25;
+      word-break: keep-all;
+      background: linear-gradient(180deg, #fff7ed 0%, #fbbf24 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .title-sub {
+      margin: 4px 0 14px;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      color: #93c5fd;
+    }
+
+    .hero-art {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      margin: 14px 0 18px;
+      font-size: 44px;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 16px;
+      padding: 14px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .desc-text {
+      font-size: 14px;
+      line-height: 1.55;
+      color: #cbd5e1;
+      margin: 0 0 16px;
+    }
+
+    .shot-legend {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 18px;
+      text-align: left;
+    }
+
+    .legend-item {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 12px;
+      padding: 8px 10px;
+      font-size: 12px;
+    }
+
+    .legend-item strong {
+      display: block;
+      color: #fde68a;
+      margin-bottom: 2px;
+    }
+
+    .legend-item span {
+      color: #94a3b8;
+      font-size: 11px;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 14px 18px;
+      border-radius: 14px;
+      border: none;
+      font-size: 16px;
+      font-weight: 900;
+      cursor: pointer;
+      background: linear-gradient(135deg, #fbbf24, #f97316);
+      color: #1c1917;
+      box-shadow: 0 8px 24px rgba(249, 115, 22, 0.4);
+      transition: transform 0.1s ease;
+    }
+
+    .btn-primary:active { transform: scale(0.97); }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .btn-secondary {
+      flex: 1;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .btn-secondary.ad-retry {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      border-color: transparent;
+      color: #fff;
+    }
+
+    /* Stars */
+    .stars-big {
+      font-size: 40px;
+      letter-spacing: 6px;
+      margin: 8px 0 10px;
+    }
+
+    .result-stats {
+      display: flex;
+      justify-content: space-around;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 14px;
+      padding: 12px;
+      margin: 12px 0 16px;
+    }
+
+    .result-stat-box small {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .result-stat-box strong {
+      font-size: 18px;
+      color: #fff;
+    }
+
+    /* Stage Map Modal */
+    .map-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .map-header h2 {
+      margin: 0;
+      font-size: 19px;
+      color: #fde68a;
+    }
+
+    .part-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .part-tab {
+      flex: 1;
+      padding: 8px 10px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06);
+      color: #cbd5e1;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .part-tab.active {
+      background: linear-gradient(135deg, rgba(251, 191, 36, 0.25), rgba(249, 115, 22, 0.22));
+      border-color: var(--gold);
+      color: #fde68a;
+    }
+
+    .chapter-tabs {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+      scrollbar-width: thin;
+    }
+
+    .ch-tab {
+      flex-shrink: 0;
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.06);
+      color: #cbd5e1;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .ch-tab.active {
+      background: var(--gold);
+      color: #1c1917;
+      border-color: var(--gold);
+    }
+
+    .chapter-banner {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      text-align: left;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .chapter-banner strong {
+      color: #fde68a;
+      font-size: 14px;
+    }
+
+    .chapter-banner small {
+      display: block;
+      color: #94a3b8;
+      font-size: 12px;
+      margin-top: 2px;
+    }
+
+    .stage-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .stage-cell {
+      position: relative;
+      padding: 10px 4px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: rgba(255, 255, 255, 0.07);
+      color: #fff;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-weight: 800;
+    }
+
+    .stage-cell.current {
+      border-color: var(--gold);
+      background: rgba(251, 191, 36, 0.2);
+      box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.25);
+    }
+
+    .stage-cell.boss {
+      border-color: rgba(248, 113, 113, 0.65);
+      background: rgba(239, 68, 68, 0.16);
+    }
+
+    .stage-cell.locked {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .stage-cell .st-num {
+      font-size: 15px;
+    }
+
+    .stage-cell .st-stars {
+      font-size: 10px;
+      color: var(--gold);
+      letter-spacing: 1px;
+    }
+
+    @media (max-width: 640px) {
+      #top-bar { padding: 6px 8px; gap: 5px; }
+      .stage-pill { font-size: 12px; padding: 4px 8px; }
+      .stat-badge { font-size: 11px; padding: 4px 7px; }
+      .icon-btn { padding: 5px 8px; font-size: 12px; }
+      #bottom-bar { padding: 5px 6px; gap: 4px; }
+      .bar-group { gap: 4px; }
+      .action-btn { padding: 7px 8px; font-size: 11px; border-radius: 10px; }
+      .shot-legend { grid-template-columns: 1fr; }
+      .title-main { font-size: 23px; }
+      #ammo-info { font-size: 11px; padding: 5px 9px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- Top HUD -->
+    <header id="top-bar">
+      <div class="hud-left">
+        <div class="stage-pill" id="stagePill">
+          <span class="ch-tag" id="hudChapter">Ch.1</span>
+          <span id="hudStage">1 / 200</span>
+        </div>
+        <div class="stat-badge" id="hudEnemies">🐭 0</div>
+        <div class="stat-badge" id="hudScore">★ 0</div>
+      </div>
+      <div class="hud-right">
+        <button class="icon-btn" id="btnHelp" type="button" title="Guide">❓</button>
+        <button class="icon-btn" id="btnToggleRot" type="button" title="Rotate">🔄</button>
+        <button class="icon-btn" id="btnLang" type="button" title="Language">🌐 EN</button>
+        <button class="icon-btn" id="btnMute" type="button" title="Sound">🔊</button>
+      </div>
+    </header>
+
+    <!-- Game Canvas -->
+    <main id="canvas-wrap">
+      <canvas id="gameCanvas"></canvas>
+      <div id="skill-toast"></div>
+      <div id="ammo-info">
+        <span class="ammo-name" id="ammoName">치즈 냥이</span>
+        <span class="ammo-desc" id="ammoDesc">비행 중 탭: 돌진 가속!</span>
+      </div>
+    </main>
+
+    <!-- Bottom Action Bar -->
+    <footer id="bottom-bar">
+      <div class="bar-group">
+        <button class="action-btn btn-neutral" id="btnMap" type="button">🗺 <span data-i18n="map">지도</span></button>
+        <button class="action-btn btn-neutral" id="btnReset" type="button">↻ <span data-i18n="retry">다시</span></button>
+      </div>
+      <div class="bar-group">
+        <button class="action-btn btn-ad-aim" id="btnAdAim" type="button">🎯 <span id="adAimText">AD · 정밀 조준</span></button>
+        <button class="action-btn btn-ad-ammo" id="btnAdAmmo" type="button">🧶 <span id="adAmmoText">AD · 털실폭탄 +1</span></button>
+      </div>
+    </footer>
+
+    <!-- Start Overlay -->
+    <div class="overlay" id="startOverlay">
+      <div class="card">
+        <div class="version-tag">v3.1.0 · 200 STAGES</div>
+        <h1 class="title-main" data-i18n="gameTitle">고양이를 부탁해: 도둑 생쥐단 소탕</h1>
+        <div class="title-sub">PLEASE SAVE THE CAT : MOUSE HEIST</div>
+        <div class="hero-art">😾 🏹 💥 🐭 🥫</div>
+        <p class="desc-text" data-i18n="startDesc">
+          길냥이들의 참치캔을 훔쳐 요새에 숨은 도둑 생쥐단! 새총을 당겨 골목길 요새를 무너뜨리고 생쥐들을 소탕하세요.
+        </p>
+        <div class="shot-legend">
+          <div class="legend-item">
+            <strong data-i18n="shotCheeseTitle">🐱 치즈 냥이</strong>
+            <span data-i18n="shotCheeseDesc">비행 중 탭 → 돌진 가속!</span>
+          </div>
+          <div class="legend-item">
+            <strong data-i18n="shotCoilTitle">🧶 털실 폭탄</strong>
+            <span data-i18n="shotCoilDesc">탭/착탄 → 강력 폭발 (벽돌 파괴)</span>
+          </div>
+          <div class="legend-item">
+            <strong data-i18n="shotCalicoTitle">🐾 삼색 분열 냥이</strong>
+            <span data-i18n="shotCalicoDesc">비행 중 탭 → 3마리 확산!</span>
+          </div>
+          <div class="legend-item">
+            <strong data-i18n="shotUvTitle">🔔 번개 방울 / 뚱냥이</strong>
+            <span data-i18n="shotUvDesc">광역 감전 &amp; 수직 찍기 스킬!</span>
+          </div>
+        </div>
+        <button class="btn-primary" id="btnStartPlay" type="button" data-i18n="startPlay">게임 시작하기</button>
+        <div class="btn-row">
+          <button class="btn-secondary" id="btnStartMap" type="button" data-i18n="openMap">🗺 200스테이지 지도</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Result Overlay -->
+    <div class="overlay hidden" id="resultOverlay">
+      <div class="card">
+        <div class="version-tag" id="resBadge">STAGE 1</div>
+        <h2 class="title-main" id="resTitle">스테이지 클리어!</h2>
+        <div class="stars-big" id="resStars">★★★</div>
+        <p class="desc-text" id="resSubtitle"></p>
+        <div class="result-stats">
+          <div class="result-stat-box">
+            <small data-i18n="statScore">점수</small>
+            <strong id="resScore">0</strong>
+          </div>
+          <div class="result-stat-box">
+            <small data-i18n="statLeft">남은 탄환</small>
+            <strong id="resAmmo">0</strong>
+          </div>
+          <div class="result-stat-box">
+            <small data-i18n="statTotalStars">누적 별</small>
+            <strong id="resTotalStars">0 / 600</strong>
+          </div>
+        </div>
+        <button class="btn-primary" id="btnNextStage" type="button" data-i18n="nextStage">다음 스테이지 →</button>
+        <button class="btn-primary hidden" id="btnFailAdAmmo" type="button" style="background:linear-gradient(135deg,#f59e0b,#ea580c);color:#fff;">
+          🧶 <span id="failAdAmmoText">AD · 털실 폭탄 +1발 이어쏘기</span>
+        </button>
+        <div class="btn-row">
+          <button class="btn-secondary" id="btnResultRetry" type="button" data-i18n="retryFull">다시 하기</button>
+          <button class="btn-secondary" id="btnResultMap" type="button" data-i18n="map">지도</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stage Map Overlay -->
+    <div class="overlay hidden" id="mapOverlay">
+      <div class="card card-wide">
+        <div class="map-header">
+          <h2 id="mapTitle">🗺 마을 골목길 지도 (0 / 600 ★)</h2>
+          <button class="icon-btn" id="btnCloseMap" type="button">✕</button>
+        </div>
+        <div class="part-tabs" id="partTabs">
+          <button class="part-tab active" id="btnPart1" type="button" data-i18n="part1Tab">Part 1 · 1~100탄</button>
+          <button class="part-tab" id="btnPart2" type="button" data-i18n="part2Tab">Part 2 · 101~200탄</button>
+        </div>
+        <div class="chapter-tabs" id="chapterTabs"></div>
+        <div class="chapter-banner" id="chapterBanner">
+          <div>
+            <strong id="chBannerName">Ch.1 초저녁 첫 골목</strong>
+            <small id="chBannerSub">나무 상자 &amp; 벽돌 담장 · 보스: 대형 모기 둥지</small>
+          </div>
+          <span class="version-tag" id="chBannerStars" style="margin:0;">0 / 30 ★</span>
+        </div>
+        <div class="stage-grid" id="stageGrid"></div>
+
+      </div>
+    </div>
+
+    <!-- Live Animated Shot Tutorial Overlay -->
+    <div class="overlay hidden" id="tutOverlay">
+      <div class="card">
+        <div class="version-tag" id="tutBadge">NEW · STAGE 1</div>
+        <h2 class="title-main" id="tutTitle">🐱 치즈 냥이</h2>
+        <canvas id="tutCanvas" width="380" height="155"></canvas>
+        <p class="desc-text" id="tutDesc" style="margin-bottom:10px;"></p>
+        <div class="tut-tabs" id="tutTabs"></div>
+        <button class="btn-primary" id="btnCloseTut" type="button" data-i18n="tutConfirm">확인! 바로 쏘기</button>
+      </div>
+    </div>
+
+    <!-- Rotate to Landscape Overlay (Mobile Portrait) -->
+    <div id="rotateOverlay">
+      <div class="rotate-box">
+        <div class="rotate-icon">📱</div>
+        <h2 class="title-main" style="font-size:21px;margin-bottom:8px;" data-i18n="rotateTitle">휴대폰을 가로로 돌려주세요!</h2>
+        <p class="desc-text" style="font-size:13px;margin-bottom:16px;" data-i18n="rotateDesc">
+          가로 화면에서 왼쪽 새총과 오른쪽 생쥐 요새를 한눈에 시원하게 보며 포물선 조준을 즐길 수 있어요.
+        </p>
+        <button class="btn-primary" id="btnForceLandscape" type="button" data-i18n="rotateFullBtn">📺 전체화면 가로로 전환</button>
+        <div class="btn-row">
+          <button class="btn-secondary" id="btnDismissRotate" type="button" data-i18n="rotateSkip">세로로 계속 보기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       고양이를 부탁해: 도둑 생쥐단 소탕 (Please Save the Cat: Mouse Heist)
+       Version: v3.1.0
+       - 20 Chapters x 10 Stages = 200 Stages (Part 1: 1~100 Preserved, Part 2: 101~200 Expansion)
+       - 6 Projectile Types with Mid-Air Tap Skills (+ Stage 101 Tuxedo Boomerang Cat)
+       - Phase 2 Mechanics: Ice Splash, Warp Pipe Portals, Magnet Curve Coils, Shield Knight Rats, Stage 200 Emperor Rat
+       - KO/EN i18n, Web Audio Synth SFX, LocalStorage Save, Monetag AD Hooks, Stage 200 Clear Email Notice
+       ========================================================================= */
+
+    // Monetag Direct Link URL (배포 시 본인 다이렉트 링크 유지)
+    const AD_DIRECT_URL = "https://uplcm.com/4/12502902";
+    const GAME_VERSION = "v3.1.0";
+    const BASE_STAGES = 100;
+    const TOTAL_STAGES = 200;
+    const TOTAL_MAX_STARS = TOTAL_STAGES * 3;
+    // 배포용 순차 스테이지 잠금 활성화 (개발 테스트 시에만 true로 전환)
+    const DEV_UNLOCK_ALL_STAGES = false;
+    const STORAGE_KEY = "pscat_slingshot_save_v1";
+    const CLEAR_NOTIFY_EMAIL = "buyg684@gmail.com";
+    const CLEAR_NOTIFY_FLAG_KEY = "pscat_angrycat_v3_1_0_clear200_sent";
+
+    // Logical canvas dimensions
+    const WORLD_W = 1200;
+    const WORLD_H = 680;
+    const GROUND_Y = 580;
+    const SLING_X = 200;
+    const SLING_Y = 472;
+    const MAX_PULL = 126;
+    const LAUNCH_POWER = 14.4;
+    const GRAVITY = 1060;
+
+    /* -------------------- i18n Dictionary (KO / EN) -------------------- */
+    const I18N = {
+      ko: {
+        gameTitle: "고양이를 부탁해: 도둑 생쥐단 소탕",
+        startDesc: "길냥이들의 참치캔을 훔쳐 요새에 숨은 도둑 생쥐단! 새총을 당겨 골목길 요새를 무너뜨리고 생쥐들을 소탕하세요.",
+        startPlay: "게임 시작하기",
+        continuePlay: "이어서 플레이 (Stage {n})",
+        openMap: "🗺 200스테이지 지도",
+        part1Tab: "Part 1 · 1~100탄",
+        part2Tab: "Part 2 · 101~200탄",
+        map: "지도",
+        retry: "다시",
+        retryFull: "다시 하기",
+        adRetryFull: "AD · 다시 하기",
+        nextStage: "다음 스테이지 →",
+        adAim: "AD · 정밀 조준",
+        adAimWait: "광고 확인 중 {s}초",
+        adAimOn: "정밀 조준 ON",
+        adAmmo: "AD · 털실폭탄 +1",
+        adAmmoWait: "확인 중 {s}초",
+        failAdAmmo: "AD · 털실 폭탄 +1발 이어쏘기",
+        shotCheeseTitle: "🐱 치즈 냥이",
+        shotCheeseDesc: "비행 중 탭 → 돌진 가속!",
+        shotCoilTitle: "🧶 털실 폭탄",
+        shotCoilDesc: "탭/착탄 → 강력 폭발 (벽돌 파괴)",
+        shotCalicoTitle: "🐾 삼색 분열 냥이",
+        shotCalicoDesc: "비행 중 탭 → 3마리 확산!",
+        shotUvTitle: "🔔 번개 방울 / 뚱냥이",
+        shotUvDesc: "광역 감전 & 수직 찍기 스킬!",
+        statScore: "점수",
+        statLeft: "남은 탄환",
+        statTotalStars: "누적 별",
+        clearTitle: "스테이지 클리어!",
+        clearAllTitle: "🏆 200스테이지 완전 정복!",
+        clearAllSub: "황제 치즈 쥐의 황금 참치 대요새를 무너뜨리고 전 구역을 해방했어요!",
+        clear100Title: "🏆 Part 1 (100탄) 돌파! Part 2 해금!",
+        clear100Sub: "대왕 치즈 쥐 격파! 이제 101탄 빙판 골목과 턱시도 부메랑 냥이가 기다립니다!",
+        clearSub: "남은 탄환 보너스 +{b}점 획득!",
+        failTitle: "아깝다! 조금만 더!",
+        failSub: "남은 생쥐 {e}마리 · 털실 폭탄 1발로 바로 마무리해 보세요.",
+        bossAlert: "⚠️ 챕터 보스전! 대장 뚱쥐를 혼내주세요!",
+        queenAlert: "👑 Part 1 최종 100단계: 대왕 치즈 쥐 요새!",
+        emperorAlert: "👑 최종 200단계: 황제 치즈 쥐 황금 대요새!",
+        boss190Alert: "⚠️ 190단계 보스전: 쌍둥이 대장 뚱쥐 요새!",
+        gimmickIceHint: "❄️ NEW! 턱시도 부메랑 냥이(비행 중 탭 역선회) & 얼음 파편 연쇄!",
+        gimmickPortalHint: "🌀 NEW! 워프 파이프(IN→OUT)로 철벽 뒤 벙커에 우회 침투하세요!",
+        gimmickMagnetHint: "🧲 NEW! 자석 코일 주변을 통과하면 궤적이 강하게 휘어집니다!",
+        gimmickShieldHint: "🛡️ NEW! 방패 기사 쥐는 정면 방어! 부메랑 역습·수직 찍기·폭발로 공략하세요!",
+        tapSkillHint: "💡 비행 중 화면을 탭하면 특수 스킬 발동!",
+        pullHint: "👆 새총을 뒤로 당겨 발사하세요!",
+        rotateTitle: "휴대폰을 가로로 돌려주세요!",
+        rotateDesc: "가로 화면에서 왼쪽 새총과 오른쪽 생쥐 요새를 한눈에 시원하게 보며 포물선 조준을 즐길 수 있어요.",
+        rotateFullBtn: "📺 전체화면 가로로 전환",
+        rotateSkip: "세로로 계속 보기",
+        tutConfirm: "확인! 바로 쏘기",
+        tutUnlockBadge: "✨ NEW 탄환 해금 · Stage {n}",
+        tutGuideBadge: "📖 탄환 스킬 도감 (총 6종)",
+        mapTitle: "🗺 마을 골목길 지도 ({s} / 600 ★)",
+        shots: {
+          cheese: { name: "🐱 치즈 냥이", desc: "비행 중 탭: 앞으로 강력 돌진!" },
+          coil: { name: "🧶 털실 폭탄", desc: "비행 중 탭/착탄: 벽돌 파괴 폭발!" },
+          calico: { name: "🐾 삼색 냥이", desc: "비행 중 탭: 3마리로 분열 확산!" },
+          uv: { name: "🔔 번개 방울", desc: "비행 중 탭/착탄: 광역 전기 충격!" },
+          chonky: { name: "🐈 뚱냥이", desc: "비행 중 탭: 수직 급강하 찍기!" },
+          boomerang: { name: "🪃 부메랑 냥이", desc: "비행 중 탭: 뒤로 급선회 역습! (방패 뒤 타격)" }
+        },
+        chapters: [
+          { name: "초저녁 첫 골목", sub: "나무·유리 탑 · 보스: 철모 생쥐단" },
+          { name: "빨랫줄 주택가", sub: "풍선 아지트 & 삼색 냥이 · 보스: 풍선 생쥐 요새" },
+          { name: "포장마차 거리", sub: "전기 트랩 연쇄 감전 · 보스: 포장마차 대장 쥐" },
+          { name: "놀이터 공원길", sub: "시소 & 뚱냥이 수직 찍기 · 보스: 셔터 생쥐단" },
+          { name: "벽돌 담장길", sub: "단단한 벽돌 창고 · 보스: 철벽 뚱쥐" },
+          { name: "달빛 옥상 마을", sub: "고층 옥상 & 풍선 협공 · 보스: 옥상 생쥐 본부" },
+          { name: "개울가 돌다리", sub: "장거리 포물선 & 방패 우회 · 보스: 돌다리 경비 쥐" },
+          { name: "언덕 빌라촌", sub: "다층 계단 창고 · 보스: 빌라 3단 쥐굴" },
+          { name: "새벽 가로등길", sub: "번개 방울 연쇄 소탕 · 보스: 새벽 생쥐 군단" },
+          { name: "참치캔 요새 (Part 1)", sub: "전 기믹 총동원 · 100단계 대왕 치즈 쥐" },
+          { name: "빙판 첫 골목", sub: "부메랑 냥이 해금 & 얼음 파편 연쇄 · 보스: 빙판 뚱쥐" },
+          { name: "냉동 참치 창고", sub: "철벽 뒤 역습 & 얼음 탑 · 보스: 냉동 창고 대장 쥐" },
+          { name: "하수구 포탈 골목", sub: "워프 파이프(IN→OUT) 해금 · 보스: 하수구 벙커 쥐" },
+          { name: "워프 폐공장", sub: "포탈 우회 침투 & 참치통 워프 · 보스: 폐공장 대장 쥐" },
+          { name: "자석 고철 야적장", sub: "자석 코일 커브 궤적 해금 · 보스: 자석 야적장 뚱쥐" },
+          { name: "자기장 크레인 기지", sub: "자석 커브 & 포탈 콤보 · 보스: 크레인 철벽 대장 쥐" },
+          { name: "방패 기사단 성채", sub: "방패 기사 쥐 등장 (역습·찍기 공략) · 보스: 방패 쥐 사령관" },
+          { name: "철벽 2중 성문", sub: "방패 요새 + 포탈·자석 복합 · 보스: 쌍방패 철벽 쥐" },
+          { name: "황금 참치 외곽성", sub: "마스터 복합 요새 · 190단계 쌍둥이 대장 뚱쥐" },
+          { name: "황제 치즈 쥐 대요새", sub: "전 기믹 최종 결전 · 200단계 황제 치즈 쥐" }
+        ]
+      },
+      en: {
+        gameTitle: "Please Save the Cat: Mouse Heist",
+        startDesc: "Cheeky alley mice stole the cats' tuna cans and built fortresses! Pull the slingshot to smash their hideouts and reclaim the alley.",
+        startPlay: "Start Game",
+        continuePlay: "Continue (Stage {n})",
+        openMap: "🗺 200-Stage Alley Map",
+        part1Tab: "Part 1 · Stages 1–100",
+        part2Tab: "Part 2 · Stages 101–200",
+        map: "Map",
+        retry: "Retry",
+        retryFull: "Retry",
+        adRetryFull: "AD · Retry",
+        nextStage: "Next Stage →",
+        adAim: "AD · Pro Aim",
+        adAimWait: "Checking AD {s}s",
+        adAimOn: "Pro Aim ON",
+        adAmmo: "AD · +1 Yarn Bomb",
+        adAmmoWait: "Wait {s}s",
+        failAdAmmo: "AD · +1 Yarn Bomb & Continue",
+        shotCheeseTitle: "🐱 Cheese Cat",
+        shotCheeseDesc: "Tap mid-air → Dash Boost!",
+        shotCoilTitle: "🧶 Yarn Bomb",
+        shotCoilDesc: "Tap/Hit → Big Blast (Breaks Brick)",
+        shotCalicoTitle: "🐾 Calico Split",
+        shotCalicoDesc: "Tap mid-air → Splits into 3!",
+        shotUvTitle: "🔔 Thunder Bell / Chonky Cat",
+        shotUvDesc: "Area Shock & Vertical Slam Skills!",
+        statScore: "Score",
+        statLeft: "Ammo Left",
+        statTotalStars: "Total Stars",
+        clearTitle: "Stage Clear!",
+        clearAllTitle: "🏆 All 200 Stages Conquered!",
+        clearAllSub: "You crushed Emperor Rat's Golden Citadel and freed every alley!",
+        clear100Title: "🏆 Part 1 Cleared! Part 2 Unlocked!",
+        clear100Sub: "King Rat defeated! Frosty Ice Alley & Tuxedo Boomerang Cat await at Stage 101!",
+        clearSub: "Unused ammo bonus +{b} pts!",
+        failTitle: "So Close!",
+        failSub: "{e} mice left · Grab +1 Yarn Bomb to finish them off!",
+        bossAlert: "⚠️ Chapter Boss! Take down the Boss Rat!",
+        queenAlert: "👑 Part 1 Finale (100): King Rat's Tuna Fortress!",
+        emperorAlert: "👑 Final Stage 200: Emperor Rat's Golden Citadel!",
+        boss190Alert: "⚠️ Stage 190 Boss: Twin Boss Rat Stronghold!",
+        gimmickIceHint: "❄️ NEW! Tuxedo Boomerang Cat (tap to reverse!) & Ice Shatter Splash!",
+        gimmickPortalHint: "🌀 NEW! Warp Pipes (IN→OUT) teleport shots right behind steel walls!",
+        gimmickMagnetHint: "🧲 NEW! Magnet Coils curve your shot arc around tall defenses!",
+        gimmickShieldHint: "🛡️ NEW! Shield Knight Rats block front hits — backstab, slam, or blast!",
+        tapSkillHint: "💡 Tap anywhere mid-air to trigger special skill!",
+        pullHint: "👆 Drag back on the slingshot to aim & fire!",
+        rotateTitle: "Rotate to Landscape!",
+        rotateDesc: "Play in landscape mode to see both the slingshot and the mouse fortress at once for crisp parabolic shots.",
+        rotateFullBtn: "📺 Fullscreen Landscape",
+        rotateSkip: "Continue in Portrait",
+        tutConfirm: "Got it! Let's Fire!",
+        tutUnlockBadge: "✨ NEW Shot Unlocked · Stage {n}",
+        tutGuideBadge: "📖 Shot Skill Guide (6 Cats)",
+        mapTitle: "🗺 Alley Stage Map ({s} / 600 ★)",
+        shots: {
+          cheese: { name: "🐱 Cheese Cat", desc: "Tap mid-air: Forward Dash Boost!" },
+          coil: { name: "🧶 Yarn Bomb", desc: "Tap/Hit: Explosive Brick Buster!" },
+          calico: { name: "🐾 Calico Split", desc: "Tap mid-air: Split into 3 Cats!" },
+          uv: { name: "🔔 Thunder Bell", desc: "Tap/Hit: Electric Shockwave!" },
+          chonky: { name: "🐈 Chonky Cat", desc: "Tap mid-air: Vertical Ground Slam!" },
+          boomerang: { name: "🪃 Boomerang Cat", desc: "Tap mid-air: Reverse Curve Backstab!" }
+        },
+        chapters: [
+          { name: "Early Evening Alley", sub: "Wood & Glass Towers · Boss: Helmet Mice" },
+          { name: "Clothesline Houses", sub: "Balloon Hideouts & Calico · Boss: Balloon Fort" },
+          { name: "Street Stall Alley", sub: "Electric Trap Chains · Boss: Stall Boss Rat" },
+          { name: "Playground Park", sub: "Seesaw & Chonky Slam · Boss: Shutter Mice" },
+          { name: "Brick Wall Lane", sub: "Heavy Brick Vaults · Boss: Iron Brick Rat" },
+          { name: "Moonlit Rooftops", sub: "High Towers & Balloons · Boss: Rooftop HQ" },
+          { name: "Stream Stone Bridge", sub: "Long Arcs & Steel Shields · Boss: Bridge Guard" },
+          { name: "Hillside Villas", sub: "Multi-Tier Hideouts · Boss: Villa Rat Trio" },
+          { name: "Dawn Streetlamps", sub: "Thunder Bell Combos · Boss: Dawn Swarm" },
+          { name: "Tuna Fortress (Part 1)", sub: "All Gimmicks · Stage 100 King Rat" },
+          { name: "Frosty Ice Alley", sub: "Boomerang Cat & Ice Splash · Boss: Frost Rat" },
+          { name: "Frozen Tuna Depot", sub: "Backstab Walls & Ice Towers · Boss: Depot Boss" },
+          { name: "Sewer Portal Alley", sub: "Warp Pipes (IN→OUT) · Boss: Bunker Rat" },
+          { name: "Warp Pipe Factory", sub: "Portal Bypass & Barrel Warp · Boss: Factory Boss" },
+          { name: "Magnet Scrapyard", sub: "Magnet Curve Coils · Boss: Scrapyard Boss" },
+          { name: "Magnetic Crane Yard", sub: "Magnet + Portal Combos · Boss: Crane Chief" },
+          { name: "Shield Knight Keep", sub: "Shield Knight Rats · Boss: Shield Commander" },
+          { name: "Twin Iron Ramparts", sub: "Shield Forts + Portals · Boss: Twin Shield Rat" },
+          { name: "Golden Outer Keep", sub: "Master Combos · Stage 190 Twin Boss Rats" },
+          { name: "Emperor Rat Citadel", sub: "Grand Finale · Stage 200 Emperor Rat" }
+        ]
+      }
+    };
+
+    let lang = "ko";
+    function t(key, vars = {}) {
+      let str = I18N[lang][key] ?? I18N.ko[key] ?? key;
+      for (const [k, v] of Object.entries(vars)) {
+        str = str.replace(`{${k}}`, v);
+      }
+      return str;
+    }
+
+    /* -------------------- Save State (localStorage safe) -------------------- */
+    let save = {
+      unlocked: 1,
+      current: 1,
+      stars: {}, // { "1": 3, ... }
+      retryCount: 0,
+      muted: false,
+      lang: "ko",
+      seenTut: {}
+    };
+
+    function isStageUnlocked(stNum) {
+      return DEV_UNLOCK_ALL_STAGES || stNum <= (save.unlocked || 1);
+    }
+
+    function loadSave() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          const savedUnlocked = Math.max(1, Math.min(TOTAL_STAGES, Number(parsed.unlocked) || 1));
+          save = { ...save, ...parsed, unlocked: savedUnlocked, stars: parsed.stars || {}, seenTut: parsed.seenTut || {} };
+          if (save.lang === "en" || save.lang === "ko") lang = save.lang;
+        }
+      } catch (e) {}
+    }
+
+    function persistSave() {
+      try {
+        save.lang = lang;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(save));
+      } catch (e) {}
+    }
+
+    function getTotalStars() {
+      return Object.values(save.stars).reduce((a, b) => a + (Number(b) || 0), 0);
+    }
+
+    /* -------------------- Web Audio Synthesizer -------------------- */
+    let audioCtx = null;
+    function ensureAudio() {
+      if (save.muted) return null;
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) audioCtx = new Ctx();
+      }
+      if (audioCtx && audioCtx.state === "suspended") {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, endFreq, dur, type = "sine", vol = 0.12) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      if (endFreq !== freq) osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + dur);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + dur);
+    }
+
+    const SFX = {
+      launch() {
+        playTone(220, 520, 0.14, "triangle", 0.14);
+        setTimeout(() => playTone(620, 440, 0.11, "sine", 0.08), 50);
+      },
+      skill() {
+        playTone(480, 980, 0.16, "sawtooth", 0.11);
+      },
+      wood() {
+        playTone(190, 95, 0.09, "square", 0.08);
+      },
+      brick() {
+        playTone(130, 60, 0.11, "triangle", 0.11);
+      },
+      steel() {
+        playTone(880, 620, 0.12, "sine", 0.09);
+      },
+      glass() {
+        playTone(1480, 2200, 0.08, "sine", 0.08);
+        setTimeout(() => playTone(1850, 980, 0.09, "triangle", 0.07), 25);
+      },
+      ice() {
+        playTone(1950, 2900, 0.09, "sine", 0.09);
+        setTimeout(() => playTone(2400, 1280, 0.11, "triangle", 0.08), 30);
+      },
+      boomerang() {
+        playTone(360, 780, 0.12, "triangle", 0.12);
+        setTimeout(() => playTone(780, 420, 0.14, "sine", 0.1), 70);
+      },
+      warp() {
+        playTone(280, 1180, 0.16, "sine", 0.13);
+        setTimeout(() => playTone(980, 440, 0.14, "triangle", 0.11), 65);
+      },
+      magnet() {
+        playTone(220, 390, 0.11, "sine", 0.07);
+      },
+      shield() {
+        playTone(1120, 740, 0.13, "square", 0.1);
+      },
+      crit() {
+        playTone(620, 1240, 0.14, "triangle", 0.14);
+      },
+      bounce() {
+        playTone(180, 420, 0.12, "sine", 0.12);
+      },
+      spring() {
+        playTone(220, 820, 0.2, "triangle", 0.14);
+        setTimeout(() => playTone(520, 960, 0.12, "sine", 0.08), 55);
+      },
+      pop() {
+        playTone(540, 140, 0.08, "sine", 0.13);
+      },
+      boom() {
+        playTone(140, 32, 0.32, "sawtooth", 0.18);
+        playTone(90, 28, 0.36, "triangle", 0.16);
+      },
+      zap() {
+        playTone(920, 240, 0.18, "sawtooth", 0.13);
+        setTimeout(() => playTone(1240, 380, 0.14, "square", 0.09), 45);
+      },
+      enemyDie() {
+        playTone(520, 880, 0.12, "triangle", 0.11);
+      },
+      clear() {
+        [523, 659, 784, 1046].forEach((f, i) => {
+          setTimeout(() => playTone(f, f * 1.02, 0.18, "triangle", 0.12), i * 85);
+        });
+      },
+      fail() {
+        [340, 290, 220].forEach((f, i) => {
+          setTimeout(() => playTone(f, f * 0.9, 0.22, "sawtooth", 0.09), i * 130);
+        });
+      }
+    };
+
+    /* -------------------- Chapter Themes (20 Korean Alleys & Fortresses) -------------------- */
+    const CHAPTER_THEMES = [
+      { skyTop: "#1a1f45", skyMid: "#3b2d5e", skyBot: "#7c4560", ground: "#2c2433", accent: "#fb923c" }, // Ch1 초저녁
+      { skyTop: "#131c3d", skyMid: "#243463", skyBot: "#4b5582", ground: "#23293a", accent: "#60a5fa" }, // Ch2 빨랫줄
+      { skyTop: "#1c162e", skyMid: "#47243b", skyBot: "#853d37", ground: "#2c1e24", accent: "#f97316" }, // Ch3 포장마차
+      { skyTop: "#102336", skyMid: "#1e4258", skyBot: "#376775", ground: "#1e2e2b", accent: "#34d399" }, // Ch4 놀이터
+      { skyTop: "#211926", skyMid: "#472c38", skyBot: "#784647", ground: "#2d2022", accent: "#f87171" }, // Ch5 벽돌담장
+      { skyTop: "#0d132e", skyMid: "#1b2854", skyBot: "#304478", ground: "#1b2238", accent: "#fbbf24" }, // Ch6 달빛옥상
+      { skyTop: "#0e2230", skyMid: "#174259", skyBot: "#2c6b7a", ground: "#1b2b34", accent: "#38bdf8" }, // Ch7 개울가
+      { skyTop: "#1d1a38", skyMid: "#392c63", skyBot: "#644482", ground: "#241f36", accent: "#c084fc" }, // Ch8 언덕빌라
+      { skyTop: "#141a33", skyMid: "#2f3259", skyBot: "#785a73", ground: "#202333", accent: "#fcd34d" }, // Ch9 새벽가로등
+      { skyTop: "#1f0e1c", skyMid: "#471929", skyBot: "#7d2929", ground: "#291518", accent: "#ef4444" }, // Ch10 참치캔요새
+      // Part 2 (101~200): Gradual Gimmick Chapters
+      { skyTop: "#0b1e36", skyMid: "#163b5c", skyBot: "#3b7699", ground: "#1d3142", accent: "#38bdf8", snow: true },  // Ch11 빙판 첫 골목
+      { skyTop: "#0d1930", skyMid: "#1e3a63", skyBot: "#4d74a3", ground: "#1c2b3d", accent: "#7dd3fc", snow: true },  // Ch12 냉동 참치 창고
+      { skyTop: "#0b1f24", skyMid: "#134247", skyBot: "#236b68", ground: "#162b2c", accent: "#2dd4bf" },              // Ch13 하수구 포탈 골목
+      { skyTop: "#17142e", skyMid: "#2b2152", skyBot: "#4c3575", ground: "#1f1b33", accent: "#c084fc" },              // Ch14 워프 폐공장
+      { skyTop: "#1c192b", skyMid: "#3b304f", skyBot: "#755258", ground: "#262230", accent: "#f59e0b" },              // Ch15 자석 고철 야적장
+      { skyTop: "#0f1c36", skyMid: "#1d3b66", skyBot: "#3f658c", ground: "#1b2638", accent: "#fbbf24" },              // Ch16 자기장 크레인 기지
+      { skyTop: "#24111c", skyMid: "#4d1d2f", skyBot: "#803444", ground: "#2b1920", accent: "#fb7185" },              // Ch17 방패 기사단 성채
+      { skyTop: "#1a1426", skyMid: "#38223d", skyBot: "#6b3248", ground: "#241926", accent: "#f43f5e" },              // Ch18 철벽 2중 성문
+      { skyTop: "#1d1233", skyMid: "#422163", skyBot: "#854a5c", ground: "#281b33", accent: "#fcd34d" },              // Ch19 황금 참치 외곽성
+      { skyTop: "#290d16", skyMid: "#5c1724", skyBot: "#994226", ground: "#301619", accent: "#fbbf24" }               // Ch20 황제 치즈 쥐 대요새
+    ];
+
+    /* -------------------- 100-Stage Deterministic Builder (14 Archetypes) -------------------- */
+    function seededRand(seed) {
+      let s = seed >>> 0;
+      return () => {
+        s = (s * 1664525 + 1013904223) >>> 0;
+        return s / 4294967296;
+      };
+    }
+
+    function buildStageData(stageNum) {
+      const chIdx = Math.floor((stageNum - 1) / 10); // 0..9
+      const local = ((stageNum - 1) % 10) + 1;       // 1..10
+      const isBoss = local === 10;
+      const isFinal100 = stageNum === 100;
+      const isFinal200 = stageNum === TOTAL_STAGES;
+      const rand = seededRand(stageNum * 7919 + 1337);
+
+      const blocks = [];
+      const enemies = [];
+      let idSeq = 1;
+
+      const addBlock = (x, y, w, h, mat, extra = {}) => {
+        const lateScale = stageNum >= 181 ? 1.35 : stageNum >= 161 ? 1.18 : 1;
+        const hpMap = {
+          wood: 26,
+          glass: 10,
+          ice: 16,
+          brick: Math.round(64 * (mat === "brick" ? lateScale : 1)),
+          steel: 99999,
+          moving_steel: 99999,
+          bumper: 99999,
+          spring: 99999,
+          portal_in: 99999,
+          portal_out: 99999,
+          magnet: 99999,
+          roller: 55,
+          zapper: 14,
+          tnt: 14,
+          balloon: 5,
+          seesaw: 45
+        };
+        blocks.push({
+          id: idSeq++,
+          x, y, w, h,
+          vx: 0, vy: 0,
+          mat,
+          hp: hpMap[mat] || 30,
+          maxHp: hpMap[mat] || 30,
+          alive: true,
+          zapped: false,
+          tilt: 0,
+          baseX: x,
+          baseY: y,
+          moveAxis: extra.moveAxis || null,
+          moveAmp: extra.moveAmp || 0,
+          moveSpd: extra.moveSpd || 2,
+          movePhase: extra.movePhase || 0,
+          tetherLen: extra.tetherLen || 10,
+          pairId: extra.pairId || 0,
+          outAngle: extra.outAngle !== undefined ? extra.outAngle : 0,
+          magRadius: extra.magRadius || 165,
+          magStrength: extra.magStrength || 1250
+        });
+      };
+
+      const addEnemy = (x, y, type) => {
+        const bossHpBonus = stageNum >= 181 ? 1.25 : stageNum >= 161 ? 1.12 : 1;
+        const spec = {
+          mosquito: { r: 15, hp: 11, score: 500 },
+          nest: { r: 19, hp: 30, score: 1000 },
+          hornet: { r: 22, hp: Math.round(52 * bossHpBonus), score: 1800 },
+          shield_rat: { r: 22, hp: Math.round(58 * bossHpBonus), score: 2200 },
+          queen: { r: 28, hp: 105, score: 5000 },
+          emperor: { r: 30, hp: 185, score: 10000 }
+        }[type];
+        enemies.push({
+          id: idSeq++,
+          x, y,
+          vx: 0, vy: 0,
+          r: spec.r,
+          type,
+          hp: spec.hp,
+          maxHp: spec.hp,
+          score: spec.score,
+          alive: true,
+          bobPhase: rand() * Math.PI * 2,
+          uvHits: 0
+        });
+      };
+
+      // Helper: flush-stacked tower resting on baseY
+      function buildTower(cx, baseY, floors, spanW, pillarMat, roofMat, enemyPerFloor, propOnFloor0 = null) {
+        const safeSpan = Math.max(spanW, 118);
+        const pW = 20;
+        const pH = 74;
+        const rH = 18;
+        let curY = baseY;
+        for (let f = 0; f < floors; f++) {
+          const leftX = cx - safeSpan / 2;
+          const rightX = cx + safeSpan / 2 - pW;
+          addBlock(leftX, curY - pH, pW, pH, pillarMat);
+          addBlock(rightX, curY - pH, pW, pH, pillarMat);
+          addBlock(leftX - 4, curY - pH - rH, safeSpan + 8, rH, roofMat);
+
+          const eType = enemyPerFloor[f];
+          if (eType) {
+            const er = eType === "emperor" ? 30 : eType === "queen" ? 28 : (eType === "hornet" || eType === "shield_rat") ? 22 : eType === "nest" ? 19 : 15;
+            addEnemy(cx, curY - er - 1, eType);
+          } else if (propOnFloor0 && f === 0) {
+            addBlock(cx - 16, curY - 36, 32, 36, propOnFloor0);
+          }
+          curY -= (pH + rH);
+        }
+        return curY;
+      }
+
+      // Helper: balloon gondola assembly (payload always sits naturally ON TOP of hanging plank!)
+      function buildBalloonDrop(cx, yTop, enemyType, dropProp = null) {
+        const payloadH = enemyType
+          ? ((enemyType === "hornet" || enemyType === "shield_rat") ? 44 : enemyType === "nest" ? 38 : 30)
+          : (dropProp ? 36 : 0);
+        const tether = Math.max(24, payloadH + 14);
+        const by = Math.max(44, yTop - 18);
+        addBlock(cx - 20, by, 40, 44, "balloon", { tetherLen: tether });
+        const plankY = by + 44 + tether;
+        addBlock(cx - 38, plankY, 76, 16, "wood");
+        if (dropProp) {
+          addBlock(cx - 16, plankY - 36, 32, 36, dropProp);
+        } else if (enemyType) {
+          const er = (enemyType === "hornet" || enemyType === "shield_rat") ? 22 : enemyType === "nest" ? 19 : 15;
+          addEnemy(cx, plankY - er - 1, enemyType);
+        }
+      }
+
+      // Helper: linked Warp Pipe Portal pair (IN -> OUT)
+      function addPortalPair(inX, inY, outX, outY, outAngle, pairId = 1) {
+        addBlock(inX - 24, inY - 24, 48, 48, "portal_in", { pairId });
+        addBlock(outX - 24, outY - 24, 48, 48, "portal_out", { pairId, outAngle });
+      }
+
+      // Helper: Magnet Curve Coil
+      function addMagnetCoil(cx, cy, magRadius = 165, magStrength = 1280) {
+        addBlock(cx - 25, cy - 25, 50, 50, "magnet", { magRadius, magStrength });
+      }
+
+      const ammo = [];
+
+      if (stageNum > BASE_STAGES) {
+        /* ==================== PART 2 (Stages 101 ~ 200) ====================
+           15 Distinct Architectural Blueprints + 10 Bespoke Chapter Bosses
+           + Per-Stage Seeded Geometry/Elevation/Material Variations
+           -> Zero Copy-Paste! Every stage in a chapter has a unique layout.
+        ==================================================================== */
+        const p2Tier = chIdx - 10; // 0..9 (Ch.11..Ch.20)
+        const hasPortal = stageNum >= 121;
+        const hasMagnet = stageNum >= 141;
+        const hasShield = stageNum >= 161;
+        const jitterX = Math.round((rand() - 0.5) * 32); // -16..+16 subtle layout shift
+        const altMat = local % 2 === 0;
+        const p2Pillar = p2Tier >= 6 ? "brick" : (p2Tier >= 3 && local >= 6 ? "brick" : (altMat ? "wood" : "ice"));
+        const p2Roof = p2Tier >= 7 && local >= 6 ? "brick" : (altMat ? "ice" : "wood");
+        const trapProp = (stageNum % 2 === 0) ? "tnt" : "zapper";
+        const trapAlt = (stageNum % 2 === 0) ? "zapper" : "tnt";
+
+        const p2Enemy = (tier) => {
+          if (hasShield && tier >= 2 && (local % 2 === 0 || isBoss || p2Tier >= 7)) return "shield_rat";
+          if (hasShield && tier === 1 && rand() < 0.42) return "shield_rat";
+          if (tier >= 2) return "hornet";
+          if (tier === 1) return p2Tier >= 5 ? "hornet" : "nest";
+          return p2Tier >= 6 ? "nest" : "mosquito";
+        };
+
+        // Helper: place safe open-air Portal or Magnet gimmick on top of any blueprint without overlap
+        function rectClear(x1, y1, x2, y2, pad = 12) {
+          for (const b of blocks) {
+            let bx1 = b.x, by1 = b.y, bx2 = b.x + b.w, by2 = b.y + b.h;
+            if (b.mat === "moving_steel" && b.moveAxis === "y") {
+              by1 = b.baseY - b.moveAmp;
+              by2 = b.baseY + b.moveAmp + b.h;
+            }
+            if (x1 - pad < bx2 && x2 + pad > bx1 && y1 - pad < by2 && y2 + pad > by1) return false;
+          }
+          for (const e of enemies) {
+            if (x1 - pad < e.x + e.r && x2 + pad > e.x - e.r && y1 - pad < e.y + e.r && y2 + pad > e.y - e.r) return false;
+          }
+          return true;
+        }
+
+        function tryAddSafePortal(inCandidates, outCandidates) {
+          for (const inc of inCandidates) {
+            if (!rectClear(inc[0] - 24, inc[1] - 24, inc[0] + 24, inc[1] + 24, 14)) continue;
+            for (const outc of outCandidates) {
+              if (Math.hypot(inc[0] - outc[0], inc[1] - outc[1]) < 160) continue;
+              if (!rectClear(outc[0] - 24, outc[1] - 24, outc[0] + 24, outc[1] + 24, 14)) continue;
+              addPortalPair(inc[0], inc[1], outc[0], outc[1], outc[2], 1);
+              return true;
+            }
+          }
+          return false;
+        }
+
+        function tryAddSafeMagnet(candidates, magR = 165, magS = 1320) {
+          for (const c of candidates) {
+            if (rectClear(c[0] - 25, c[1] - 25, c[0] + 25, c[1] + 25, 14)) {
+              addMagnetCoil(c[0], c[1], magR, magS);
+              return true;
+            }
+          }
+          return false;
+        }
+
+        // ---- 10 BESPOKE CHAPTER BOSSES (110, 120, ..., 200) + 4 MILESTONE INTROS (101, 121, 141, 161) ----
+        if (isFinal200) {
+          // Stage 200 Grand Finale: Emperor Rat's Golden Tuna Citadel
+          addBlock(445, GROUND_Y - 22, 68, 22, "spring");
+          addPortalPair(545, 165, 1110, 295, Math.PI * 0.9, 1);
+          addMagnetCoil(725, 145, 160, 1250);
+          addBlock(572, GROUND_Y - 165, 22, 86, "moving_steel", { moveAxis: "y", moveAmp: 46, moveSpd: 2.15 });
+          buildTower(685, GROUND_Y, 2, 118, "brick", "ice", ["shield_rat", "hornet"]);
+          addBlock(762, GROUND_Y - 120, 20, 120, "steel");
+          const topY = buildTower(875, GROUND_Y, 3, 136, "brick", "brick", ["shield_rat", "hornet", "emperor"]);
+          addBlock(875 - 16, topY - 36, 32, 36, "tnt");
+          addBlock(958, GROUND_Y - 120, 20, 120, "steel");
+          buildTower(1062, GROUND_Y, 2, 118, "brick", "brick", ["shield_rat", "hornet"]);
+          ammo.push("boomerang", "coil", "uv", "chonky", "calico", "coil", "uv");
+        } else if (stageNum === 190) {
+          // Stage 190 Boss: Twin Boss Rat Stronghold
+          addPortalPair(530, 185, 1085, 365, Math.PI * 0.94, 1);
+          addMagnetCoil(700, 165, 165, 1280);
+          addBlock(585, GROUND_Y - 155, 22, 88, "moving_steel", { moveAxis: "y", moveAmp: 48, moveSpd: 2.15 });
+          buildTower(715, GROUND_Y, 2, 118, "brick", "ice", ["shield_rat", "hornet"]);
+          addBlock(798, GROUND_Y - 110, 20, 110, "steel");
+          buildTower(912, GROUND_Y, 3, 128, "brick", "brick", ["shield_rat", "hornet", "hornet"]);
+          addBlock(998, GROUND_Y - 36, 32, 36, "zapper");
+          ammo.push("boomerang", "coil", "uv", "chonky", "calico", "coil");
+        } else if (stageNum === 180) {
+          // Stage 180 Boss: Twin Iron Gate Keep (Double Steel Walls + Portal + Shield Knights)
+          addPortalPair(515, 200, 995, 135, Math.PI * 0.52, 1);
+          addMagnetCoil(675, 175, 165, 1320);
+          addBlock(610, GROUND_Y - 165, 22, 165, "steel");
+          buildTower(735, GROUND_Y, 2, 120, "brick", "ice", ["shield_rat", "nest"]);
+          addBlock(825, GROUND_Y - 155, 22, 155, "steel");
+          buildTower(965, GROUND_Y, 3, 130, "brick", "brick", ["shield_rat", "hornet", "shield_rat"]);
+          addBlock(1055, GROUND_Y - 36, 32, 36, "tnt");
+          ammo.push("boomerang", "coil", "uv", "chonky", "coil", "boomerang");
+        } else if (stageNum === 170) {
+          // Stage 170 Boss: Shield Knight Ramparts (Spring + Skybridge + Shield Commander)
+          addBlock(485, GROUND_Y - 22, 68, 22, "spring");
+          addMagnetCoil(650, 185, 165, 1300);
+          buildTower(695, GROUND_Y, 2, 118, "brick", "ice", ["shield_rat", "mosquito"]);
+          buildTower(985, GROUND_Y, 2, 118, "brick", "ice", ["shield_rat", "nest"]);
+          addBlock(759, GROUND_Y - 184, 162, 16, "ice");
+          addBlock(824, GROUND_Y - 184 - 36, 32, 36, "zapper");
+          addEnemy(840, GROUND_Y - 24, "hornet");
+          addEnemy(795, GROUND_Y - 184 - 22, "shield_rat");
+          addEnemy(892, GROUND_Y - 184 - 22, "hornet");
+          ammo.push("boomerang", "chonky", "coil", "uv", "calico", "coil");
+        } else if (stageNum === 160) {
+          // Stage 160 Boss: Magnetic Crane Fortress (Dual Magnets + Moving Shutter + Roller)
+          addMagnetCoil(650, 195, 165, 1340);
+          addPortalPair(515, 240, 1085, 340, Math.PI * 0.9, 1);
+          addBlock(595, GROUND_Y - 155, 22, 86, "moving_steel", { moveAxis: "y", moveAmp: 46, moveSpd: 2.0 });
+          const topL = buildTower(735, GROUND_Y, 2, 120, "brick", "ice", ["hornet", "nest"]);
+          addBlock(713, topL - 44, 44, 44, "roller");
+          addBlock(825, GROUND_Y - 36, 32, 36, "tnt");
+          buildTower(950, GROUND_Y, 3, 128, "brick", "ice", ["hornet", "nest", "hornet"]);
+          ammo.push("boomerang", "coil", "chonky", "uv", "calico");
+        } else if (stageNum === 150) {
+          // Stage 150 Boss: Scrapyard Magnet Tower (Elevated Steel Overpass + Curve Shot)
+          addMagnetCoil(735, 175, 175, 1380);
+          addBlock(625, GROUND_Y - 195, 22, 195, "steel");
+          addBlock(700, GROUND_Y - 140, 260, 18, "steel");
+          addBlock(745, GROUND_Y - 36, 32, 36, "zapper");
+          addEnemy(830, GROUND_Y - 24, "hornet");
+          addEnemy(905, GROUND_Y - 20, "nest");
+          buildTower(830, GROUND_Y - 140, 2, 124, "ice", "brick", ["hornet", "nest"]);
+          buildTower(1040, GROUND_Y, 2, 118, "brick", "ice", ["hornet", "mosquito"]);
+          ammo.push("cheese", "coil", "boomerang", "chonky", "uv", "coil");
+        } else if (stageNum === 140) {
+          // Stage 140 Boss: Warp Pipe Factory HQ (Sky-Drop Portal + Twin Bunkers)
+          addPortalPair(530, 225, 895, 115, Math.PI * 0.5, 1);
+          addBlock(620, GROUND_Y - 175, 22, 175, "steel");
+          buildTower(740, GROUND_Y, 2, 120, "brick", "ice", ["hornet", "nest"]);
+          addBlock(820, GROUND_Y - 36, 32, 36, "tnt");
+          buildTower(945, GROUND_Y, 3, 126, "brick", "wood", ["nest", "hornet", "hornet"]);
+          addBlock(1042, GROUND_Y - 36, 32, 36, "zapper");
+          ammo.push("coil", "boomerang", "uv", "chonky", "calico");
+        } else if (stageNum === 130) {
+          // Stage 130 Boss: Sewer Portal Bunker (Sealed Iron Roof + Rear Pipe Ambush)
+          addPortalPair(520, 195, 1080, 440, Math.PI, 1);
+          addBlock(685, GROUND_Y - 180, 22, 180, "steel");
+          addBlock(685, GROUND_Y - 200, 310, 20, "steel");
+          addBlock(930, GROUND_Y - 36, 32, 36, "tnt");
+          addEnemy(765, GROUND_Y - 24, "hornet");
+          addEnemy(845, GROUND_Y - 24, "hornet");
+          buildTower(835, GROUND_Y - 200, 2, 124, "ice", "wood", ["nest", "mosquito"]);
+          buildBalloonDrop(1025, 130, "hornet", null);
+          ammo.push("boomerang", "coil", "calico", "uv", "chonky");
+        } else if (stageNum === 120) {
+          // Stage 120 Boss: Frozen Tuna Warehouse (Rolling Ice Avalanche + Twin Spires)
+          addBlock(550, GROUND_Y - 125, 92, 18, "steel");
+          addBlock(578, GROUND_Y - 125 - 44, 44, 44, "roller");
+          buildTower(720, GROUND_Y, 2, 120, "ice", "ice", ["nest", "hornet"]);
+          addBlock(812, GROUND_Y - 36, 32, 36, "zapper");
+          const pk = buildTower(945, GROUND_Y, 3, 130, "brick", "ice", ["hornet", "nest", "hornet"]);
+          buildBalloonDrop(945, Math.max(66, pk - 155), null, "tnt");
+          ammo.push("boomerang", "coil", "chonky", "uv", "calico");
+        } else if (stageNum === 110) {
+          // Stage 110 Boss: Frosty Alley Gatehouse (Twin Steel Shields + Ice Chandelier)
+          addBlock(615, GROUND_Y - 155, 22, 155, "steel");
+          addBlock(672, GROUND_Y - 36, 32, 36, "tnt");
+          buildTower(795, GROUND_Y, 2, 120, "ice", "ice", ["hornet", "nest"]);
+          buildTower(975, GROUND_Y, 2, 126, "brick", "ice", ["hornet", "hornet"]);
+          buildBalloonDrop(885, 120, null, "zapper");
+          ammo.push("boomerang", "boomerang", "coil", "chonky", "uv");
+        } else if (stageNum === 101) {
+          // Stage 101 Intro: Tuxedo Boomerang Cat + Frost Ice Shatter!
+          addBlock(665, GROUND_Y - 172, 22, 172, "steel");
+          addBlock(720, GROUND_Y - 36, 32, 36, "tnt");
+          buildTower(855, GROUND_Y, 2, 124, "ice", "ice", ["nest", "mosquito"]);
+          buildTower(1015, GROUND_Y, 1, 118, "ice", "glass", ["mosquito"]);
+          ammo.push("boomerang", "boomerang", "coil", "cheese");
+        } else if (stageNum === 121) {
+          // Stage 121 Intro: Warp Pipe Portal IN -> OUT Bunker Bypass!
+          addPortalPair(540, 210, 1045, 455, Math.PI, 1);
+          addBlock(715, GROUND_Y - 165, 22, 165, "steel");
+          addBlock(715, GROUND_Y - 185, 250, 20, "steel");
+          addBlock(895, GROUND_Y - 36, 32, 36, "tnt");
+          addEnemy(790, GROUND_Y - 22, "hornet");
+          addEnemy(855, GROUND_Y - 16, "mosquito");
+          buildTower(840, GROUND_Y - 185, 1, 120, "ice", "glass", ["nest"]);
+          ammo.push("cheese", "boomerang", "coil", "calico");
+        } else if (stageNum === 141) {
+          // Stage 141 Intro: Magnet Curve Coil over Tall Iron Wall!
+          addBlock(620, GROUND_Y - 205, 22, 205, "steel");
+          addMagnetCoil(765, 230, 175, 1380);
+          buildTower(795, GROUND_Y, 2, 120, "ice", "wood", ["nest", "mosquito"]);
+          addBlock(878, GROUND_Y - 36, 32, 36, "tnt");
+          buildTower(995, GROUND_Y, 2, 120, "wood", "ice", ["hornet", "mosquito"]);
+          ammo.push("cheese", "coil", "boomerang", "chonky");
+        } else if (stageNum === 161) {
+          // Stage 161 Intro: Shield Knight Rat (Backstab / Slam / Blast!)
+          buildTower(715, GROUND_Y, 1, 118, "ice", "glass", ["shield_rat"]);
+          addBlock(798, GROUND_Y - 36, 32, 36, "tnt");
+          buildTower(925, GROUND_Y, 2, 124, "brick", "ice", ["shield_rat", "nest"]);
+          addBlock(1020, GROUND_Y - 36, 32, 36, "zapper");
+          ammo.push("boomerang", "chonky", "coil", "uv", "boomerang");
+        } else {
+          // 15 DISTINCT ARCHITECTURAL BLUEPRINTS:
+          // Within every 10-stage chapter (local 1..9), pick 9 DIFFERENT blueprints (zero repeats in same chapter!)
+          const bpOrder = [
+            (0 + p2Tier * 4) % 15, (1 + p2Tier * 4) % 15, (2 + p2Tier * 4) % 15,
+            (3 + p2Tier * 4) % 15, (4 + p2Tier * 4) % 15, (5 + p2Tier * 4) % 15,
+            (6 + p2Tier * 4) % 15, (7 + p2Tier * 4) % 15, (8 + p2Tier * 4) % 15
+          ];
+          const bp = bpOrder[local - 1];
+          const tallH = p2Tier >= 4 ? 3 : 2;
+
+          if (bp === 0) {
+            // BP-0: Steel Front Shield + Rear Ice Citadel (Boomerang Backstab!)
+            const wallH = 152 + (p2Tier % 3) * 18;
+            addBlock(625 + jitterX, GROUND_Y - wallH, 22, wallH, "steel");
+            addBlock(682 + jitterX, GROUND_Y - 36, 32, 36, trapProp);
+            buildTower(810 + jitterX, GROUND_Y, 2, 120, "ice", "ice", [p2Enemy(1), p2Enemy(0)]);
+            buildTower(985 + jitterX, GROUND_Y, tallH, 122, p2Pillar, "ice", [p2Enemy(2), "nest", "mosquito"]);
+          } else if (bp === 1) {
+            // BP-1: Elevated Tuna Bowling Ramp + Twin Frost Towers
+            const deckY = GROUND_Y - 118 - (p2Tier % 2) * 20;
+            addBlock(545 + jitterX, deckY, 96, 18, "steel");
+            addBlock(572 + jitterX, deckY - 44, 44, 44, "roller");
+            addBlock(685 + jitterX, GROUND_Y - 36, 32, 36, trapProp);
+            buildTower(815 + jitterX, GROUND_Y, 2, 120, "ice", "glass", [p2Enemy(1), p2Enemy(0)]);
+            buildTower(985 + jitterX, GROUND_Y, tallH, 120, p2Pillar, p2Roof, [p2Enemy(2), "nest", "mosquito"]);
+          } else if (bp === 2) {
+            // BP-2: Tire Bumper Bank-Shot Cave (Steel Roof + Bouncy Tire!)
+            addBlock(685 + jitterX, GROUND_Y - 178, 285, 20, "steel");
+            addBlock(950 + jitterX, GROUND_Y - 158, 20, 158, p2Pillar);
+            addBlock(590 + jitterX, GROUND_Y - 235, 52, 52, "bumper");
+            addBlock(735 + jitterX, GROUND_Y - 36, 32, 36, trapProp);
+            addEnemy(825 + jitterX, GROUND_Y - 24, p2Enemy(2));
+            addEnemy(900 + jitterX, GROUND_Y - 20, p2Enemy(1));
+            buildTower(825 + jitterX, GROUND_Y - 178, 1, 122, "ice", "glass", [p2Enemy(1)]);
+          } else if (bp === 3) {
+            // BP-3: Spring Vault Over Twin Barriers into Crystal Greenhouse
+            addBlock(485 + jitterX, GROUND_Y - 22, 68, 22, "spring");
+            addBlock(605 + jitterX, GROUND_Y - 135, 22, 135, "steel");
+            buildTower(735 + jitterX, GROUND_Y, 2, 118, "ice", "glass", [p2Enemy(1), "mosquito"]);
+            addBlock(822 + jitterX, GROUND_Y - 145, 22, 145, "steel");
+            buildTower(960 + jitterX, GROUND_Y, 2, 124, p2Pillar, "ice", [p2Enemy(2), p2Enemy(1)]);
+            buildBalloonDrop(735 + jitterX, 130, null, trapAlt);
+          } else if (bp === 4) {
+            // BP-4: Playground Seesaw Catapult + Rear Fortress
+            addBlock(705 + jitterX, GROUND_Y - 26, 28, 26, "steel");
+            addBlock(625 + jitterX, GROUND_Y - 42, 190, 16, "seesaw");
+            addBlock(642 + jitterX, GROUND_Y - 78, 32, 36, "tnt");
+            addEnemy(778 + jitterX, GROUND_Y - 66, p2Enemy(1));
+            buildTower(945 + jitterX, GROUND_Y, tallH, 124, p2Pillar, "ice", [p2Enemy(2), p2Enemy(1), "mosquito"]);
+            buildBalloonDrop(945 + jitterX, 95, null, "zapper");
+          } else if (bp === 5) {
+            // BP-5: Sky Balloon Ice Chandelier Armada + Low Bunker
+            buildTower(790 + jitterX, GROUND_Y, 1, 126, p2Pillar, "ice", [p2Enemy(2)]);
+            buildTower(975 + jitterX, GROUND_Y, 2, 118, "ice", p2Roof, [p2Enemy(1), "mosquito"]);
+            buildBalloonDrop(635 + jitterX, 195, p2Enemy(0), null);
+            buildBalloonDrop(790 + jitterX, 130, null, trapProp);
+            buildBalloonDrop(975 + jitterX, 125, null, trapAlt);
+          } else if (bp === 6) {
+            // BP-6: Stepped Glacial Pyramid (Collapse Corner to Topple All!)
+            buildTower(695 + jitterX, GROUND_Y, 1, 118, "ice", "wood", [p2Enemy(0)]);
+            buildTower(835 + jitterX, GROUND_Y, 1, 122, "ice", "ice", [p2Enemy(1)]);
+            buildTower(975 + jitterX, GROUND_Y, 1, 118, "wood", "ice", [p2Enemy(0)]);
+            buildTower(835 + jitterX, GROUND_Y - 92, 2, 120, p2Pillar, "ice", [p2Enemy(2), "nest"]);
+          } else if (bp === 7) {
+            // BP-7: Alley Suspension Ice Skybridge
+            buildTower(675 + jitterX, GROUND_Y, 2, 118, p2Pillar, "wood", [p2Enemy(0), null]);
+            buildTower(975 + jitterX, GROUND_Y, 2, 118, p2Pillar, "wood", [p2Enemy(1), null]);
+            addBlock(740 + jitterX, GROUND_Y - 184, 170, 16, "ice");
+            addBlock(809 + jitterX, GROUND_Y - 184 - 36, 32, 36, trapProp);
+            addEnemy(772 + jitterX, GROUND_Y - 184 - 22, p2Enemy(1));
+            addEnemy(878 + jitterX, GROUND_Y - 184 - 24, p2Enemy(2));
+            addEnemy(825 + jitterX, GROUND_Y - 22, "nest");
+          } else if (bp === 8) {
+            // BP-8: Moving Shutter Timing Gate + Twin Zapper Bunkers
+            addBlock(610 + jitterX, GROUND_Y - 155, 22, 88, "moving_steel", { moveAxis: "y", moveAmp: 46, moveSpd: 1.75 + (p2Tier % 3) * 0.25 });
+            buildTower(755 + jitterX, GROUND_Y, 2, 118, p2Pillar, "ice", [p2Enemy(1), "mosquito"]);
+            addBlock(838 + jitterX, GROUND_Y - 36, 32, 36, "zapper");
+            buildTower(965 + jitterX, GROUND_Y, tallH, 122, "ice", p2Roof, [p2Enemy(2), p2Enemy(1), "mosquito"]);
+          } else if (bp === 9) {
+            // BP-9: Domino Pillar Ice Avalanche + Tuna Roller
+            addBlock(545 + jitterX, GROUND_Y - 44, 44, 44, "roller");
+            for (let d = 0; d < 3; d++) {
+              const dx = 635 + jitterX + d * 82;
+              addBlock(dx, GROUND_Y - 124, 20, 124, d % 2 === 0 ? "ice" : "glass");
+              addEnemy(dx + 43, GROUND_Y - 18, d === 2 ? p2Enemy(1) : "mosquito");
+            }
+            addBlock(895 + jitterX, GROUND_Y - 36, 32, 36, "tnt");
+            buildTower(1020 + jitterX, GROUND_Y, 2, 118, p2Pillar, "ice", [p2Enemy(2), "nest"]);
+          } else if (bp === 10) {
+            // BP-10: Terraced Hillside Cliff Villas (3 Ascending Steel Platforms!)
+            buildTower(655 + jitterX, GROUND_Y, 1, 118, "ice", "glass", [p2Enemy(0)]);
+            addBlock(748 + jitterX, GROUND_Y - 56, 134, 18, "steel");
+            buildTower(815 + jitterX, GROUND_Y - 56, 2, 118, "ice", "wood", [p2Enemy(1), "mosquito"]);
+            addBlock(918 + jitterX, GROUND_Y - 108, 140, 18, "steel");
+            buildTower(988 + jitterX, GROUND_Y - 108, 2, 120, p2Pillar, "ice", [p2Enemy(2), "nest"]);
+            addBlock(738 + jitterX, GROUND_Y - 36, 32, 36, trapProp);
+          } else if (bp === 11) {
+            // BP-11: Crystal 3-Story Ice Spire + Twin Side Zappers
+            addBlock(680 + jitterX, GROUND_Y - 36, 32, 36, "zapper");
+            buildTower(815 + jitterX, GROUND_Y, 3, 126, "ice", "glass", [p2Enemy(1), "nest", p2Enemy(2)]);
+            addBlock(910 + jitterX, GROUND_Y - 36, 32, 36, "tnt");
+            buildTower(1030 + jitterX, GROUND_Y, 2, 118, "glass", "ice", [p2Enemy(1), "mosquito"]);
+          } else if (bp === 12) {
+            // BP-12: Brick Vault Skylight Sniper (Break Glass Roof or Rear Vent!)
+            addBlock(685 + jitterX, GROUND_Y - 175, 22, 175, "brick");
+            addBlock(925 + jitterX, GROUND_Y - 115, 22, 115, "brick");
+            addBlock(925 + jitterX, GROUND_Y - 175, 22, 60, "ice"); // weak rear ice vent for Boomerang!
+            addBlock(681 + jitterX, GROUND_Y - 193, 270, 18, "glass"); // fragile glass skylight for Chonky Slam!
+            addBlock(745 + jitterX, GROUND_Y - 36, 32, 36, "tnt");
+            addEnemy(815 + jitterX, GROUND_Y - 24, p2Enemy(2));
+            addEnemy(882 + jitterX, GROUND_Y - 20, p2Enemy(1));
+            buildTower(815 + jitterX, GROUND_Y - 193, 1, 120, "ice", "wood", ["nest"]);
+          } else if (bp === 13) {
+            // BP-13: Pinball Bumper Sky-Ricochet + Seesaw + Rear Keep
+            addBlock(680 + jitterX, 185, 52, 52, "bumper");
+            addBlock(870 + jitterX, 165, 52, 52, "bumper");
+            addBlock(720 + jitterX, GROUND_Y - 26, 28, 26, "steel");
+            addBlock(640 + jitterX, GROUND_Y - 42, 184, 16, "seesaw");
+            addBlock(656 + jitterX, GROUND_Y - 78, 32, 36, "zapper");
+            addEnemy(785 + jitterX, GROUND_Y - 66, p2Enemy(1));
+            buildTower(965 + jitterX, GROUND_Y, tallH, 122, p2Pillar, "ice", [p2Enemy(2), "nest", "mosquito"]);
+          } else {
+            // BP-14: Steel Overpass & Underpass Two-Front Hideout
+            addBlock(695 + jitterX, GROUND_Y - 132, 265, 18, "steel");
+            addBlock(735 + jitterX, GROUND_Y - 36, 32, 36, trapProp);
+            addEnemy(825 + jitterX, GROUND_Y - 24, p2Enemy(2));
+            addEnemy(905 + jitterX, GROUND_Y - 20, p2Enemy(1));
+            buildTower(825 + jitterX, GROUND_Y - 132, 2, 122, "ice", p2Roof, [p2Enemy(1), "mosquito"]);
+            buildTower(1045 + jitterX, GROUND_Y, 2, 118, p2Pillar, "ice", [p2Enemy(2), "nest"]);
+          }
+
+          // Layer unlocked Phase 2 Gimmicks (Portal at 121+, Magnet at 141+) cleanly in open air!
+          if (hasPortal && (bp % 2 === 0 || p2Tier >= 6)) {
+            const mode = stageNum % 3;
+            if (mode === 0) {
+              // Rear flank ambush portal (fires LEFT into back of fortress!)
+              tryAddSafePortal([[510, 210], [540, 170], [490, 250]], [[1115, 425, Math.PI], [1120, 340, Math.PI * 0.92], [1110, 250, Math.PI * 0.82]]);
+            } else if (mode === 1) {
+              // Sky drop bombardment portal (fires STRAIGHT DOWN onto fortress!)
+              tryAddSafePortal([[515, 230], [545, 180], [485, 270]], [[860, 105, Math.PI * 0.5], [960, 105, Math.PI * 0.5], [760, 105, Math.PI * 0.5]]);
+            } else {
+              // Diagonal dive warp portal
+              tryAddSafePortal([[520, 190], [495, 240]], [[1080, 180, Math.PI * 0.72], [650, 120, Math.PI * 0.25]]);
+            }
+          }
+          if (hasMagnet && (bp % 2 === 1 || p2Tier >= 7)) {
+            tryAddSafeMagnet([[690, 165], [750, 145], [630, 175], [840, 125], [610, 220]], 165, 1340);
+          }
+
+          // Smart Phase 2 ammo queue matched to blueprint & chapter tier
+          const p2Pool = ["boomerang", "coil", "uv", "chonky", "calico", "cheese"];
+          const totalShots = p2Tier >= 6 ? 6 : (enemies.length >= 4 || hasShield ? 5 : 4);
+          if (bp === 0 || bp === 12 || hasShield) ammo.push("boomerang");
+          else if (bp === 1 || bp === 9) ammo.push("cheese");
+          else if (bp === 2 || bp === 13) ammo.push("calico");
+          else if (bp === 4 || bp === 14) ammo.push("chonky");
+          else if (bp === 5 || bp === 11) ammo.push("uv");
+          else ammo.push("coil");
+          if (hasShield && !ammo.includes("coil") && ammo.length < totalShots) ammo.push("coil");
+          if (p2Tier >= 4 && !ammo.includes("uv") && ammo.length < totalShots) ammo.push("uv");
+          while (ammo.length < totalShots) {
+            ammo.push(p2Pool[Math.floor(rand() * p2Pool.length)]);
+          }
+        }
+
+        return {
+          stageNum,
+          chIdx,
+          local,
+          isBoss,
+          isFinal100: false,
+          isFinal200,
+          blocks,
+          enemies,
+          ammo
+        };
+      }
+
+      if (isFinal100) {
+        // Stage 100: Queen Hornet Fortress (All Gimmicks Finale!)
+        addBlock(465, GROUND_Y - 22, 68, 22, "spring");
+        addBlock(550, GROUND_Y - 125, 22, 92, "moving_steel", { moveAxis: "y", moveAmp: 55, moveSpd: 2.1 });
+        addBlock(602, GROUND_Y - 36, 32, 36, "zapper");
+        buildTower(695, GROUND_Y, 2, 114, "brick", "glass", ["hornet", "mosquito"]);
+        const topY = buildTower(865, GROUND_Y, 3, 140, "brick", "brick", ["nest", "hornet", "queen"]);
+        addBlock(865 - 16, topY - 36, 32, 36, "tnt");
+        buildTower(1035, GROUND_Y, 2, 112, "glass", "brick", ["hornet", "nest"]);
+        buildBalloonDrop(865, 105, null, "zapper");
+        ammo.push("coil", "uv", "calico", "chonky", "coil", "uv");
+      } else if (stageNum === 1) {
+        // Stage 1: Crate Watchtower + Hanging Balloon TNT Drop!
+        buildTower(820, GROUND_Y, 2, 126, "wood", "glass", ["mosquito", "mosquito"]);
+        buildBalloonDrop(820, 145, null, "tnt");
+        ammo.push("cheese", "cheese", "coil", "cheese");
+      } else if (stageNum === 2) {
+        // Stage 2: Bowling Tuna Barrel Chain Reaction!
+        addBlock(620, GROUND_Y - 110, 96, 18, "steel");
+        addBlock(650, GROUND_Y - 110 - 44, 44, 44, "roller"); // Heavy rolling tuna barrel!
+        addBlock(745, GROUND_Y - 36, 32, 36, "tnt");
+        buildTower(870, GROUND_Y, 2, 116, "glass", "wood", ["mosquito", "nest"]);
+        buildTower(1010, GROUND_Y, 1, 104, "wood", "wood", ["mosquito"]);
+        ammo.push("cheese", "coil", "cheese", "cheese");
+      } else if (stageNum === 3) {
+        // Stage 3: Spring Pad Trick-Shot into Glass Greenhouse!
+        addBlock(560, GROUND_Y - 22, 68, 22, "spring");
+        addBlock(685, GROUND_Y - 135, 22, 135, "steel");
+        buildTower(810, GROUND_Y, 2, 118, "glass", "glass", ["mosquito", "nest"]);
+        addBlock(895, GROUND_Y - 36, 32, 36, "zapper");
+        buildTower(985, GROUND_Y, 2, 112, "wood", "brick", ["mosquito", "mosquito"]);
+        ammo.push("coil", "cheese", "coil", "cheese");
+      } else if (stageNum === 4) {
+        // Stage 4: Domino Alley + Rolling Tuna Barrel + Gas Canister!
+        addBlock(610, GROUND_Y - 122, 20, 122, "wood");
+        addBlock(685, GROUND_Y - 122, 20, 122, "glass");
+        addBlock(755, GROUND_Y - 44, 44, 44, "roller");
+        addEnemy(648, GROUND_Y - 18, "mosquito");
+        addBlock(828, GROUND_Y - 36, 32, 36, "tnt");
+        buildTower(950, GROUND_Y, 2, 122, "brick", "glass", ["nest", "mosquito"]);
+        ammo.push("cheese", "coil", "cheese", "coil");
+      } else {
+        // 13 rich distinct stage archetypes cycling with chapter-progressive difficulty
+        const pattern = isBoss ? 99 : ((stageNum * 5 + chIdx * 3) % 13);
+        const heavyBrick = chIdx >= 4 || local >= 7;
+        const mainPillar = heavyBrick ? "brick" : (local >= 4 ? "brick" : "wood");
+        const mainRoof = chIdx >= 6 && local >= 6 ? "brick" : "wood";
+
+        const enemyFor = (tier) => {
+          if (isBoss && tier === 2) return "hornet";
+          if (chIdx >= 5 && tier >= 2) return "hornet";
+          if (chIdx >= 2 && tier >= 1) return rand() < 0.45 ? "hornet" : "nest";
+          return tier >= 1 ? "nest" : "mosquito";
+        };
+
+        if (isBoss) {
+          // Chapter Boss Fortress (Stages 10, 20, ..., 90)
+          const bossFloors = Math.min(3, 2 + (chIdx >= 3 ? 1 : 0));
+          if (chIdx >= 4) {
+            addBlock(575, GROUND_Y - 125, 22, 86, "moving_steel", { moveAxis: "y", moveAmp: 50, moveSpd: 1.9 + chIdx * 0.1 });
+          } else if (chIdx >= 2) {
+            addBlock(585, GROUND_Y - 96, 22, 96, "steel");
+          }
+          buildTower(715, GROUND_Y, 2, 114, mainPillar, "glass", [enemyFor(1), "mosquito"], chIdx >= 2 ? "zapper" : "tnt");
+          const peak = buildTower(895, GROUND_Y, bossFloors, 136, "brick", mainRoof, [enemyFor(1), "hornet", chIdx >= 4 ? "hornet" : "nest"]);
+          if (chIdx >= 1) buildBalloonDrop(895, Math.max(95, peak - 135), null, chIdx >= 3 ? "tnt" : "zapper");
+          if (chIdx >= 5) buildTower(1055, GROUND_Y, 2, 108, "wood", "brick", ["hornet", "mosquito"]);
+        } else if (pattern === 0) {
+          // 1. Twin Watchtowers + Overhead Tuna Barrel & Central TNT
+          const topL = buildTower(700, GROUND_Y, 2, 112, mainPillar, "wood", [enemyFor(0), enemyFor(1)]);
+          addBlock(678, topL - 44, 44, 44, "roller");
+          addBlock(794, GROUND_Y - 36, 32, 36, "tnt");
+          buildTower(920, GROUND_Y, 2, 116, mainPillar, mainRoof, [enemyFor(1), enemyFor(0)]);
+        } else if (pattern === 1) {
+          // 2. Glass Greenhouse Hive (super satisfying shatter!)
+          buildTower(710, GROUND_Y, 2, 118, "glass", "glass", ["mosquito", enemyFor(1)]);
+          buildTower(865, GROUND_Y, 3, 122, "glass", "wood", [enemyFor(1), "mosquito", enemyFor(2)]);
+          addBlock(1005, GROUND_Y - 36, 32, 36, "zapper");
+          addEnemy(1020, GROUND_Y - 56, "mosquito");
+        } else if (pattern === 2) {
+          // 3. Sky Balloon Armada + Ground Bunker
+          buildTower(790, GROUND_Y, 2, 126, mainPillar, "wood", [enemyFor(1), "mosquito"]);
+          buildBalloonDrop(790, 130, null, chIdx >= 2 ? "tnt" : "zapper");
+          buildBalloonDrop(965, 175, chIdx >= 3 ? "hornet" : "nest", false);
+          buildBalloonDrop(635, 195, "mosquito", false);
+        } else if (pattern === 3) {
+          // 4. UV Zapper Chain Reaction Alley
+          buildTower(685, GROUND_Y, 1, 110, "glass", "wood", ["mosquito"], "zapper");
+          addBlock(780, GROUND_Y - 36, 32, 36, "zapper");
+          buildTower(885, GROUND_Y, 2, 122, mainPillar, mainRoof, [enemyFor(1), enemyFor(2)]);
+          addBlock(985, GROUND_Y - 36, 32, 36, "zapper");
+          if (chIdx >= 4) addEnemy(1045, GROUND_Y - 26, "hornet");
+        } else if (pattern === 4) {
+          // 5. Gas Canister Brick Vault (sneaky glass vent into TNT!)
+          addBlock(700, GROUND_Y - 120, 22, 120, "brick");
+          addBlock(700, GROUND_Y - 180, 22, 60, "glass"); // weak glass vent!
+          addBlock(930, GROUND_Y - 180, 22, 180, "brick");
+          addBlock(696, GROUND_Y - 198, 260, 18, "brick");
+          addBlock(760, GROUND_Y - 36, 32, 36, "tnt");
+          addEnemy(835, GROUND_Y - 25, enemyFor(2));
+          addEnemy(895, GROUND_Y - 20, "mosquito");
+          addEnemy(825, GROUND_Y - 198 - 25, enemyFor(1));
+        } else if (pattern === 5) {
+          // 6. Playground Seesaw Catapult
+          addBlock(720, GROUND_Y - 26, 28, 26, "steel");
+          addBlock(638, GROUND_Y - 42, 192, 16, "seesaw");
+          addBlock(654, GROUND_Y - 78, 32, 36, "tnt");
+          addEnemy(792, GROUND_Y - 66, enemyFor(1));
+          buildTower(950, GROUND_Y, 2, 122, mainPillar, mainRoof, [enemyFor(1), enemyFor(2)]);
+        } else if (pattern === 6) {
+          // 7. Tire Bumper Trick-Shot Cave (bounce off playground tire under steel roof!)
+          addBlock(690, GROUND_Y - 175, 280, 20, "steel"); // steel roof blocks top lob
+          addBlock(950, GROUND_Y - 155, 20, 155, "brick");
+          addBlock(625, GROUND_Y - 220, 52, 52, "bumper"); // bouncy tire!
+          addBlock(740, GROUND_Y - 36, 32, 36, "tnt");
+          addEnemy(825, GROUND_Y - 26, enemyFor(2));
+          addEnemy(905, GROUND_Y - 22, enemyFor(1));
+          addEnemy(830, GROUND_Y - 175 - 22, "mosquito");
+        } else if (pattern === 7) {
+          // 8. Stepped Brick Pyramid (collapse the wood base!)
+          buildTower(705, GROUND_Y, 1, 108, "wood", "wood", ["mosquito"]);
+          buildTower(835, GROUND_Y, 1, 118, "wood", "brick", [enemyFor(1)]);
+          buildTower(965, GROUND_Y, 1, 108, "wood", "wood", ["mosquito"]);
+          buildTower(835, GROUND_Y - 92, 2, 116, mainPillar, "glass", [enemyFor(2), "mosquito"]);
+        } else if (pattern === 8) {
+          // 9. Moving Shutter + Headwind Exhaust Fan Gate
+          addBlock(625, GROUND_Y - 155, 22, 95, "moving_steel", { moveAxis: "y", moveAmp: 58, moveSpd: 1.8 + (chIdx % 3) * 0.35 });
+          buildTower(775, GROUND_Y, 2, 118, mainPillar, "wood", [enemyFor(1), "mosquito"], "tnt");
+          buildTower(955, GROUND_Y, 2, 118, "glass", mainRoof, [enemyFor(2), enemyFor(1)]);
+        } else if (pattern === 9) {
+          // 10. Alley Suspension Skybridge
+          buildTower(685, GROUND_Y, 2, 100, "brick", "wood", [enemyFor(0), null]);
+          buildTower(975, GROUND_Y, 2, 100, "brick", "wood", [enemyFor(1), null]);
+          // Skybridge spanning between the two towers at y = GROUND_Y - 184
+          addBlock(738, GROUND_Y - 184, 184, 16, "glass");
+          addBlock(814, GROUND_Y - 184 - 36, 32, 36, "tnt");
+          addEnemy(775, GROUND_Y - 184 - 22, enemyFor(1));
+          addEnemy(885, GROUND_Y - 184 - 26, enemyFor(2));
+          addEnemy(830, GROUND_Y - 22, "mosquito");
+        } else if (pattern === 10) {
+          // 11. Domino Pillar Alley (knock down 1st pillar to chain-collapse all!)
+          addBlock(555, GROUND_Y - 44, 44, 44, "roller");
+          for (let d = 0; d < 4; d++) {
+            const dx = 650 + d * 82;
+            addBlock(dx, GROUND_Y - 126, 20, 126, d % 2 === 0 ? "wood" : "glass");
+            if (d < 3) addEnemy(dx + 44, GROUND_Y - 18, d === 2 ? enemyFor(1) : "mosquito");
+          }
+          addBlock(975, GROUND_Y - 36, 32, 36, "tnt");
+          buildTower(1045, GROUND_Y, 2, 104, mainPillar, "wood", [enemyFor(2), "mosquito"]);
+        } else if (pattern === 11) {
+          // 12. Spring Pad & Dual-Shield Citadel (bounce over steel shields!)
+          addBlock(500, GROUND_Y - 22, 68, 22, "spring");
+          addBlock(610, GROUND_Y - 122, 22, 122, "steel");
+          addBlock(845, GROUND_Y - 142, 22, 142, "steel");
+          buildTower(730, GROUND_Y, 2, 116, "wood", "glass", [enemyFor(1), "mosquito"]);
+          buildTower(980, GROUND_Y, 2, 122, mainPillar, mainRoof, [enemyFor(2), enemyFor(1)]);
+          buildBalloonDrop(730, 140, null, "zapper");
+        } else {
+          // 13. Hillside Terraced Villas (3 ascending tiers)
+          buildTower(655, GROUND_Y, 1, 104, "glass", "wood", ["mosquito"]);
+          buildTower(805, GROUND_Y, 2, 114, mainPillar, "wood", [enemyFor(1), "mosquito"]);
+          buildTower(970, GROUND_Y, 3, 122, mainPillar, mainRoof, [enemyFor(1), enemyFor(2), "mosquito"]);
+          addBlock(722, GROUND_Y - 36, 32, 36, chIdx % 2 === 0 ? "tnt" : "zapper");
+        }
+
+        // Balanced ammo queue
+        const pool = ["cheese", "coil"];
+        if (chIdx >= 1) pool.push("calico");
+        if (chIdx >= 2) pool.push("uv");
+        if (chIdx >= 3) pool.push("chonky");
+
+        const totalShots = (stageNum === 60 || stageNum === 70) ? 6 : (isBoss ? 5 : (enemies.length >= 4 ? 5 : 4));
+        if (pattern === 1) ammo.push("calico");
+        else if (pattern === 3) ammo.push("uv");
+        else if (pattern === 4 || pattern === 11) ammo.push("coil");
+        else if (chIdx === 1) ammo.push("calico");
+        else if (chIdx === 2) ammo.push("uv");
+        else if (chIdx === 3) ammo.push("chonky");
+        else ammo.push(pool[stageNum % pool.length]);
+
+        while (ammo.length < totalShots) {
+          ammo.push(pool[Math.floor(rand() * pool.length)]);
+        }
+      }
+
+      return {
+        stageNum,
+        chIdx,
+        local,
+        isBoss,
+        isFinal100,
+        isFinal200: false,
+        blocks,
+        enemies,
+        ammo
+      };
+    }
+
+    /* -------------------- Game State & Canvas Setup -------------------- */
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    let viewScale = 1;
+    let viewW = 1200;
+    let viewH = 680;
+    let offsetX = 0;
+    let offsetY = 0;
+    let camX = 0;
+    let rotateDismissed = false;
+    let forceLandscape = false;
+
+    function checkOrientationPrompt() {
+      const overlay = document.getElementById("rotateOverlay");
+      const isMobilePortrait = window.innerHeight > window.innerWidth && window.innerWidth < 900;
+
+      // If user physically rotated phone to landscape, disable CSS software rotation automatically
+      if (!isMobilePortrait && forceLandscape) {
+        forceLandscape = false;
+        document.body.classList.remove("force-landscape");
+      }
+
+      // Toggle compact modal class on short landscape viewports
+      const effH = forceLandscape ? window.innerWidth : window.innerHeight;
+      document.body.classList.toggle("landscape-compact", effH <= 520);
+
+      if (!overlay) return;
+      if (!isMobilePortrait || forceLandscape) {
+        if (!isMobilePortrait) rotateDismissed = false;
+        overlay.classList.remove("show");
+      } else if (!rotateDismissed) {
+        overlay.classList.add("show");
+      }
+    }
+
+    function resizeCanvas() {
+      checkOrientationPrompt();
+      const wrap = document.getElementById("canvas-wrap");
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      // clientWidth / clientHeight always reflect the un-transformed local layout size of #app!
+      viewW = Math.max(1, wrap.clientWidth);
+      viewH = Math.max(1, wrap.clientHeight);
+      canvas.width = Math.max(1, Math.floor(viewW * dpr));
+      canvas.height = Math.max(1, Math.floor(viewH * dpr));
+
+      // Keep full 1200x680 stage (slingshot + fortress) 100% visible simultaneously
+      // while extending sky & ground seamlessly across any aspect ratio (zero black bars!)
+      viewScale = Math.min(viewW / WORLD_W, viewH / WORLD_H);
+      offsetX = (viewW - WORLD_W * viewScale) / 2;
+      const portraitLift = (!forceLandscape && viewH > viewW) ? 84 : 0;
+      offsetY = viewH - WORLD_H * viewScale - portraitLift;
+      camX = 0;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+
+    function clientToWorld(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      let cx, cy;
+      if (forceLandscape) {
+        // Exact inverse mapping for CSS rotate(90deg) clockwise
+        cx = clientY - rect.top;
+        cy = rect.right - clientX;
+      } else {
+        cx = clientX - rect.left;
+        cy = clientY - rect.top;
+      }
+      return {
+        x: (cx - offsetX) / viewScale,
+        y: (cy - offsetY) / viewScale
+      };
+    }
+
+    let state = {
+      stageNum: 1,
+      chIdx: 0,
+      isBoss: false,
+      isFinal100: false,
+      isFinal200: false,
+      blocks: [],
+      enemies: [],
+      ammoQueue: [],
+      activeShots: [],
+      particles: [],
+      lightnings: [],
+      floatTexts: [],
+      score: 0,
+      shotFired: false,
+      dragging: false,
+      dragX: SLING_X,
+      dragY: SLING_Y,
+      panning: false,
+      panStartX: 0,
+      panStartCam: 0,
+      introCamTimer: 0,
+      proAim: false,
+      adBusy: false,
+      adTimer: null,
+      phase: "ready", // ready | flying | settling | won | lost
+      settleTimer: 0,
+      shake: 0,
+      lastShotTrail: [],
+      shotKillCount: 0,
+      slowMoTimer: 0,
+      toastTimer: null,
+      mapChapter: 0
+    };
+
+    /* -------------------- Toast & HUD -------------------- */
+    function showToast(msg, duration = 2200) {
+      const el = document.getElementById("skill-toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      if (state.toastTimer) clearTimeout(state.toastTimer);
+      state.toastTimer = setTimeout(() => el.classList.remove("show"), duration);
+    }
+
+    function updateHud() {
+      const chInfo = I18N[lang].chapters[state.chIdx];
+      document.getElementById("hudChapter").textContent = `Ch.${state.chIdx + 1}`;
+      document.getElementById("hudStage").textContent = `${state.stageNum} / ${TOTAL_STAGES}`;
+      const aliveEnemies = state.enemies.filter(e => e.alive).length;
+      document.getElementById("hudEnemies").textContent = `🐭 ${aliveEnemies}`;
+      document.getElementById("hudScore").textContent = `★ ${state.score.toLocaleString()}`;
+      document.getElementById("btnLang").textContent = lang === "ko" ? "🌐 EN" : "🌐 KO";
+      document.getElementById("btnMute").textContent = save.muted ? "🔇" : "🔊";
+
+      // Update current ammo info
+      const curType = state.ammoQueue[0] || (state.activeShots[0] && state.activeShots[0].type);
+      const ammoBox = document.getElementById("ammo-info");
+      if (curType && I18N[lang].shots[curType]) {
+        ammoBox.style.display = "flex";
+        document.getElementById("ammoName").textContent = I18N[lang].shots[curType].name;
+        document.getElementById("ammoDesc").textContent = I18N[lang].shots[curType].desc;
+      } else {
+        ammoBox.style.display = "none";
+      }
+
+      // AD aim button state
+      const btnAim = document.getElementById("btnAdAim");
+      const aimTxt = document.getElementById("adAimText");
+      if (state.proAim) {
+        btnAim.classList.add("active");
+        aimTxt.textContent = t("adAimOn");
+      } else if (!state.adBusy) {
+        btnAim.classList.remove("active");
+        aimTxt.textContent = t("adAim");
+      }
+      if (!state.adBusy) {
+        document.getElementById("adAmmoText").textContent = t("adAmmo");
+        document.getElementById("failAdAmmoText").textContent = t("failAdAmmo");
+      }
+    }
+
+    function applyTranslations() {
+      document.querySelectorAll("[data-i18n]").forEach(el => {
+        const key = el.getAttribute("data-i18n");
+        if (key === "startPlay" && save.unlocked > 1) {
+          el.textContent = t("continuePlay", { n: save.current || save.unlocked });
+        } else {
+          el.textContent = t(key);
+        }
+      });
+      updateHud();
+    }
+
+    /* -------------------- Stage Loading -------------------- */
+    function loadStage(num) {
+      const n = Math.max(1, Math.min(TOTAL_STAGES, num));
+      const data = buildStageData(n);
+      if (state.adTimer) {
+        clearInterval(state.adTimer);
+        state.adTimer = null;
+      }
+      state = {
+        ...state,
+        stageNum: data.stageNum,
+        chIdx: data.chIdx,
+        isBoss: data.isBoss,
+        isFinal100: data.isFinal100,
+        isFinal200: data.isFinal200,
+        blocks: data.blocks,
+        enemies: data.enemies,
+        ammoQueue: [...data.ammo],
+        activeShots: [],
+        particles: [],
+        lightnings: [],
+        floatTexts: [],
+        score: 0,
+        shotFired: false,
+        dragging: false,
+        dragX: SLING_X,
+        dragY: SLING_Y,
+        proAim: false,
+        adBusy: false,
+        phase: "ready",
+        settleTimer: 0,
+        shake: 0,
+        lastShotTrail: [],
+        shotKillCount: 0,
+        slowMoTimer: 0
+      };
+      save.current = n;
+      persistSave();
+
+      document.getElementById("resultOverlay").classList.add("hidden");
+      document.getElementById("mapOverlay").classList.add("hidden");
+
+      updateHud();
+
+      if (data.isFinal200) {
+        showToast(t("emperorAlert"), 3400);
+      } else if (n === 190) {
+        showToast(t("boss190Alert"), 3000);
+      } else if (data.isFinal100) {
+        showToast(t("queenAlert"), 3200);
+      } else if (n === 101) {
+        showToast(t("gimmickIceHint"), 3400);
+      } else if (n === 121) {
+        showToast(t("gimmickPortalHint"), 3400);
+      } else if (n === 141) {
+        showToast(t("gimmickMagnetHint"), 3400);
+      } else if (n === 161) {
+        showToast(t("gimmickShieldHint"), 3400);
+      } else if (data.isBoss) {
+        showToast(t("bossAlert"), 2600);
+      } else if (n === 1) {
+        showToast(t("pullHint"), 2600);
+      }
+
+      // Auto-open live animated tutorial on milestone unlock stages (1, 3, 11, 21, 31, 101)
+      const unlockMap = { 1: "cheese", 3: "coil", 11: "calico", 21: "uv", 31: "chonky", 101: "boomerang" };
+      const startHidden = document.getElementById("startOverlay").classList.contains("hidden");
+      if (startHidden && unlockMap[n] && !save.seenTut[unlockMap[n]]) {
+        save.seenTut[unlockMap[n]] = true;
+        persistSave();
+        openTutorial(unlockMap[n], true, n);
+      }
+    }
+
+    /* -------------------- Particles & Visual Effects -------------------- */
+    function spawnParticles(x, y, color, count = 12, speed = 260) {
+      for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = speed * (0.3 + Math.random() * 0.8);
+        state.particles.push({
+          x, y,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 60,
+          r: 2.5 + Math.random() * 4,
+          color,
+          life: 0.45 + Math.random() * 0.35,
+          maxLife: 0.8
+        });
+      }
+    }
+
+    function addFloatText(x, y, text, color = "#fde68a") {
+      state.floatTexts.push({ x, y, text, color, life: 0.9, vy: -55 });
+    }
+
+    function isTriggerMat(mat) {
+      return mat === "portal_in" || mat === "portal_out" || mat === "magnet";
+    }
+
+    function isStaticMat(mat) {
+      return mat === "steel" || mat === "moving_steel" || mat === "bumper" || mat === "spring" || mat === "seesaw" || isTriggerMat(mat);
+    }
+
+    /* -------------------- Stage 200 Clear Email Notification (Rule 8) -------------------- */
+    function sendStage200ClearNotification() {
+      try {
+        if (localStorage.getItem(CLEAR_NOTIFY_FLAG_KEY) === "1") return;
+        localStorage.setItem(CLEAR_NOTIFY_FLAG_KEY, "1");
+      } catch (e) {}
+      try {
+        const payload = {
+          _subject: `[Clear 200] 고양이를 부탁해: 도둑 생쥐단 소탕 (${GAME_VERSION})`,
+          game: "고양이를 부탁해: 도둑 생쥐단 소탕 (angrycat)",
+          version: GAME_VERSION,
+          cleared_stage: `${TOTAL_STAGES} / ${TOTAL_STAGES}`,
+          cleared_at: new Date().toISOString(),
+          score: state.score,
+          total_stars: `${getTotalStars()} / ${TOTAL_MAX_STARS}`,
+          retries: save.retryCount || 0,
+          language: lang
+        };
+        if (typeof fetch === "function") {
+          fetch(`https://formsubmit.co/ajax/${CLEAR_NOTIFY_EMAIL}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Accept": "application/json" },
+            body: JSON.stringify(payload)
+          }).catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    /* -------------------- Explosions & UV Zapper Chains -------------------- */
+    function triggerExplosion(cx, cy, radius = 148, power = 65) {
+      SFX.boom();
+      state.shake = Math.max(state.shake, 14);
+      spawnParticles(cx, cy, "#34d399", 22, 360);
+      spawnParticles(cx, cy, "#fbbf24", 16, 280);
+      state.particles.push({ x: cx, y: cy, vx: 0, vy: 0, r: radius, color: "ring-green", life: 0.28, maxLife: 0.28 });
+
+      for (const b of state.blocks) {
+        if (!b.alive || isTriggerMat(b.mat)) continue;
+        const bx = b.x + b.w / 2;
+        const by = b.y + b.h / 2;
+        const dist = Math.hypot(bx - cx, by - cy);
+        if (dist < radius + Math.max(b.w, b.h) * 0.4) {
+          const factor = 1 - Math.min(0.85, dist / (radius + 40));
+          if (!isStaticMat(b.mat) || b.mat === "seesaw") {
+            const mult = b.mat === "brick" ? 1.55 : b.mat === "ice" ? 1.45 : 1.25;
+            damageBlock(b, power * factor * mult);
+          }
+          if (!isStaticMat(b.mat)) {
+            const ang = Math.atan2(by - cy, bx - cx);
+            b.vx += Math.cos(ang) * 380 * factor;
+            b.vy += Math.sin(ang) * 380 * factor - 110;
+          }
+        }
+      }
+
+      for (const e of state.enemies) {
+        if (!e.alive) continue;
+        const dist = Math.hypot(e.x - cx, e.y - cy);
+        if (dist < radius + e.r) {
+          const factor = 1 - Math.min(0.8, dist / (radius + 30));
+          damageEnemy(e, power * 1.15 * factor);
+          const ang = Math.atan2(e.y - cy, e.x - cx);
+          e.vx += Math.cos(ang) * 320 * factor;
+          e.vy += Math.sin(ang) * 320 * factor - 90;
+        }
+      }
+    }
+
+    function triggerUvZap(cx, cy, radius = 185) {
+      SFX.zap();
+      state.shake = Math.max(state.shake, 10);
+      spawnParticles(cx, cy, "#c084fc", 20, 320);
+      state.particles.push({ x: cx, y: cy, vx: 0, vy: 0, r: radius, color: "ring-purple", life: 0.3, maxLife: 0.3 });
+
+      for (const e of state.enemies) {
+        if (!e.alive) continue;
+        const dist = Math.hypot(e.x - cx, e.y - cy);
+        if (dist < radius + e.r) {
+          state.lightnings.push({ x1: cx, y1: cy, x2: e.x, y2: e.y, life: 0.25 });
+          // Electric bypasses shield_rat's iron lid!
+          const dmg = e.type === "emperor" ? 45 : e.type === "queen" ? 42 : e.type === "shield_rat" ? 48 : e.type === "hornet" ? 34 : 60;
+          damageEnemy(e, dmg);
+        }
+      }
+
+      // Chain to nearby UV zappers, ice & balloons!
+      for (const b of state.blocks) {
+        if (!b.alive || isTriggerMat(b.mat)) continue;
+        const bx = b.x + b.w / 2;
+        const by = b.y + b.h / 2;
+        const dist = Math.hypot(bx - cx, by - cy);
+        if (dist < radius && dist > 6) {
+          if (b.mat === "zapper" && !b.zapped) {
+            state.lightnings.push({ x1: cx, y1: cy, x2: bx, y2: by, life: 0.25 });
+            damageBlock(b, 999);
+          } else if (b.mat === "balloon") {
+            damageBlock(b, 999);
+          } else if (b.mat === "ice") {
+            damageBlock(b, 14);
+          }
+        }
+      }
+    }
+
+    function damageBlock(b, dmg) {
+      if (!b.alive || b.mat === "steel" || b.mat === "moving_steel" || b.mat === "bumper" || b.mat === "spring" || isTriggerMat(b.mat)) return;
+      b.hp -= dmg;
+      if (b.hp <= 0) {
+        b.alive = false;
+        const cx = b.x + b.w / 2;
+        const cy = b.y + b.h / 2;
+        if (b.mat === "zapper") {
+          b.zapped = true;
+          state.score += 350;
+          addFloatText(cx, cy, "⚡ ZAP!", "#d8b4fe");
+          triggerUvZap(cx, cy, 195);
+        } else if (b.mat === "tnt") {
+          state.score += 400;
+          addFloatText(cx, cy, "🔥 BOOM!", "#fb923c");
+          triggerExplosion(cx, cy, 165, 76);
+        } else if (b.mat === "ice") {
+          SFX.ice();
+          state.score += 110;
+          spawnParticles(cx, cy, "#bae6fd", 14, 270);
+          spawnParticles(cx, cy, "#38bdf8", 8, 220);
+          // Ice Shatter Frost Splash!
+          const splashR = 96;
+          for (const ob of state.blocks) {
+            if (!ob.alive || ob === b || isStaticMat(ob.mat)) continue;
+            const obx = ob.x + ob.w / 2;
+            const oby = ob.y + ob.h / 2;
+            const d = Math.hypot(obx - cx, oby - cy);
+            if (d < splashR) {
+              const ang = Math.atan2(oby - cy, obx - cx);
+              ob.vx += Math.cos(ang) * 140;
+              ob.vy += Math.sin(ang) * 120 - 40;
+              if (ob.mat === "ice" || ob.mat === "glass" || ob.mat === "tnt" || ob.mat === "zapper") {
+                damageBlock(ob, 12);
+              }
+            }
+          }
+          for (const en of state.enemies) {
+            if (!en.alive) continue;
+            const d = Math.hypot(en.x - cx, en.y - cy);
+            if (d < splashR + en.r) {
+              damageEnemy(en, 18);
+            }
+          }
+        } else if (b.mat === "glass") {
+          SFX.glass();
+          state.score += 90;
+          spawnParticles(cx, cy, "#7dd3fc", 12, 240);
+        } else if (b.mat === "balloon") {
+          SFX.pop();
+          state.score += 150;
+          spawnParticles(cx, cy, "#f472b6", 12, 220);
+        } else if (b.mat === "brick") {
+          SFX.brick();
+          state.score += 120;
+          spawnParticles(cx, cy, "#b45309", 10, 210);
+        } else {
+          SFX.wood();
+          state.score += 80;
+          spawnParticles(cx, cy, "#d97706", 9, 200);
+        }
+      }
+    }
+
+    function damageEnemy(e, dmg) {
+      if (!e.alive) return;
+      e.hp -= dmg;
+      if (e.hp <= 0) {
+        e.alive = false;
+        state.shotKillCount++;
+        SFX.enemyDie();
+        const comboMult = state.shotKillCount >= 3 ? 2 : state.shotKillCount === 2 ? 1.5 : 1;
+        const pts = Math.round(e.score * comboMult);
+        state.score += pts;
+        const col = e.type === "hornet" || e.type === "queen" ? "#fbbf24" : "#f87171";
+        spawnParticles(e.x, e.y, col, 18, 280);
+        addFloatText(e.x, e.y - 10, `+${pts}`, "#fde68a");
+        if (state.shotKillCount === 2) {
+          addFloatText(e.x, e.y - 36, "🔥 2x COMBO!", "#fb923c");
+          playTone(660, 990, 0.14, "triangle", 0.12);
+        } else if (state.shotKillCount >= 3) {
+          addFloatText(e.x, e.y - 38, `💥 ${state.shotKillCount}x MEGA!`, "#f472b6");
+          playTone(780, 1280, 0.18, "triangle", 0.14);
+        }
+        // Slow-motion finish on the final enemy of the stage!
+        if (state.enemies.every(en => !en.alive)) {
+          state.slowMoTimer = 0.36;
+          state.shake = Math.max(state.shake, 12);
+        }
+        updateHud();
+      }
+    }
+
+    /* -------------------- Launching & Mid-Air Skills -------------------- */
+    function launchCurrentShot(vx, vy) {
+      const type = state.ammoQueue.shift();
+      if (!type) return;
+      const radiusMap = { cheese: 19, coil: 18, calico: 17, uv: 18, chonky: 24, boomerang: 18 };
+      const massMap = { cheese: 1.25, coil: 1.05, calico: 1.0, uv: 1.0, chonky: 1.75, boomerang: 1.22 };
+      state.activeShots.push({
+        type,
+        x: SLING_X,
+        y: SLING_Y,
+        vx,
+        vy,
+        r: radiusMap[type] || 18,
+        mass: massMap[type] || 1.1,
+        alive: true,
+        skillUsed: false,
+        hitCount: 0,
+        fuseTimer: -1,
+        age: 0,
+        portalCooldown: 0,
+        isBoomerangReturning: false,
+        boomerangTimer: 0,
+        spinAngle: 0,
+        trail: []
+      });
+      const prevShot = state.activeShots[state.activeShots.length - 2];
+      if (prevShot && prevShot.trail && prevShot.trail.length > 2) {
+        state.lastShotTrail = prevShot.trail.slice();
+      }
+      state.shotKillCount = 0;
+      state.shotFired = true;
+      state.phase = "flying";
+      state.settleTimer = 0;
+      SFX.launch();
+      updateHud();
+    }
+
+    function triggerMidAirSkill() {
+      const lead = state.activeShots.find(s => s.alive && !s.skillUsed);
+      if (!lead) return;
+      lead.skillUsed = true;
+      SFX.skill();
+
+      if (lead.type === "cheese") {
+        // Forward dash boost!
+        const ang = Math.atan2(lead.vy, lead.vx);
+        const spd = Math.max(760, Math.hypot(lead.vx, lead.vy) * 1.48);
+        lead.vx = Math.cos(ang) * spd;
+        lead.vy = Math.sin(ang) * spd * 0.7;
+        spawnParticles(lead.x, lead.y, "#fb923c", 14, 240);
+        addFloatText(lead.x, lead.y - 20, "DASH!", "#fb923c");
+      } else if (lead.type === "coil") {
+        // Instant Mosquito Coil Bomb explosion
+        lead.alive = false;
+        triggerExplosion(lead.x, lead.y, 160, 72);
+      } else if (lead.type === "calico") {
+        // Split into 3 cats!
+        const baseAng = Math.atan2(lead.vy, lead.vx);
+        const spd = Math.hypot(lead.vx, lead.vy) * 1.06;
+        spawnParticles(lead.x, lead.y, "#fde68a", 14, 200);
+        [-0.22, 0.22].forEach(delta => {
+          state.activeShots.push({
+            type: "calico",
+            x: lead.x,
+            y: lead.y,
+            vx: Math.cos(baseAng + delta) * spd,
+            vy: Math.sin(baseAng + delta) * spd,
+            r: 15,
+            mass: 0.9,
+            alive: true,
+            skillUsed: true,
+            hitCount: 0,
+            fuseTimer: -1,
+            age: lead.age,
+            trail: []
+          });
+        });
+        addFloatText(lead.x, lead.y - 20, "x3 SPLIT!", "#fde68a");
+      } else if (lead.type === "uv") {
+        // Electric UV zap pulse!
+        triggerUvZap(lead.x, lead.y, 195);
+        lead.alive = false;
+      } else if (lead.type === "chonky") {
+        // Heavy vertical slam!
+        lead.vx *= 0.25;
+        lead.vy = 1180;
+        lead.mass = 2.6;
+        spawnParticles(lead.x, lead.y, "#f97316", 14, 220);
+        addFloatText(lead.x, lead.y - 20, "SLAM!", "#fbbf24");
+      } else if (lead.type === "boomerang") {
+        // Tuxedo Boomerang Cat: Reverse Curve Backstab!
+        SFX.boomerang();
+        const spd = Math.max(720, Math.hypot(lead.vx, lead.vy) * 1.26);
+        lead.vx = -Math.abs(spd * 0.94);
+        lead.vy = Math.min(lead.vy * 0.25, -135);
+        lead.mass = 1.48;
+        lead.isBoomerangReturning = true;
+        lead.boomerangTimer = 0.52;
+        spawnParticles(lead.x, lead.y, "#38bdf8", 16, 260);
+        spawnParticles(lead.x, lead.y, "#fde047", 10, 200);
+        addFloatText(lead.x, lead.y - 22, "🪃 BOOMERANG!", "#38bdf8");
+      }
+    }
+
+    /* -------------------- Physics Update Loop -------------------- */
+    function circleRectCollide(cx, cy, cr, rx, ry, rw, rh) {
+      const closestX = Math.max(rx, Math.min(cx, rx + rw));
+      const closestY = Math.max(ry, Math.min(cy, ry + rh));
+      const dx = cx - closestX;
+      const dy = cy - closestY;
+      const distSq = dx * dx + dy * dy;
+      if (distSq >= cr * cr) return null;
+      const dist = Math.sqrt(distSq) || 0.001;
+      return {
+        nx: dx / dist,
+        ny: dy / dist,
+        overlap: cr - dist
+      };
+    }
+
+    function updatePhysics(dt) {
+      let rawStep = Math.min(dt, 0.025);
+      if (state.slowMoTimer > 0) {
+        state.slowMoTimer -= rawStep;
+        rawStep *= 0.28;
+      }
+      const step = rawStep;
+
+      // Animate moving shutters & exhaust fan blades continuously
+      for (const b of state.blocks) {
+        if (!b.alive) continue;
+        if (b.mat === "moving_steel" && b.moveAxis) {
+          b.movePhase += step * b.moveSpd;
+          if (b.moveAxis === "y") b.y = b.baseY + Math.sin(b.movePhase) * b.moveAmp;
+          else b.x = b.baseX + Math.sin(b.movePhase) * b.moveAmp;
+        }
+      }
+
+      // Update active shots
+      for (const s of state.activeShots) {
+        if (!s.alive) continue;
+        s.age += step;
+        if (s.portalCooldown > 0) s.portalCooldown = Math.max(0, s.portalCooldown - step);
+        let gravMult = 1;
+        if (s.isBoomerangReturning) {
+          s.spinAngle = (s.spinAngle || 0) - step * 18;
+          if (s.boomerangTimer > 0) {
+            s.boomerangTimer -= step;
+            gravMult = 0.42;
+          }
+        }
+        s.vy += GRAVITY * gravMult * step;
+
+        // Magnet Coil Field Attraction (curves trajectories cleanly into fortresses!)
+        for (const mb of state.blocks) {
+          if (!mb.alive || mb.mat !== "magnet") continue;
+          const mcx = mb.x + mb.w / 2;
+          const mcy = mb.y + mb.h / 2;
+          const dx = mcx - s.x;
+          const dy = mcy - s.y;
+          const dist = Math.hypot(dx, dy);
+          const rad = mb.magRadius || 165;
+          if (dist < rad && dist > 18) {
+            const norm = 1 - dist / rad;
+            const pull = (mb.magStrength || 1280) * (0.45 + norm * 0.95);
+            if (dist > 44) {
+              s.vx += (dx / dist) * pull * step;
+              s.vy += (dy / dist) * pull * step;
+            } else {
+              // Slingshot curve boost past the magnet core so shots never trap in orbit
+              const curSpd = Math.hypot(s.vx, s.vy) || 1;
+              s.vx += (s.vx / curSpd) * 260 * step;
+              s.vy += 320 * step;
+            }
+          }
+        }
+
+        s.x += s.vx * step;
+        s.y += s.vy * step;
+
+        // Warp Pipe Portal Teleport (portal_in -> portal_out)
+        if ((s.portalCooldown || 0) <= 0) {
+          for (const pb of state.blocks) {
+            if (!pb.alive || pb.mat !== "portal_in") continue;
+            const pcx = pb.x + pb.w / 2;
+            const pcy = pb.y + pb.h / 2;
+            if (Math.hypot(s.x - pcx, s.y - pcy) < 34) {
+              const out = state.blocks.find(ob => ob.alive && ob.mat === "portal_out" && ob.pairId === pb.pairId);
+              if (out) {
+                const ocx = out.x + out.w / 2;
+                const ocy = out.y + out.h / 2;
+                const ang = out.outAngle || 0;
+                const spd = Math.max(660, Math.hypot(s.vx, s.vy) * 1.08);
+                s.x = ocx + Math.cos(ang) * 28;
+                s.y = ocy + Math.sin(ang) * 28;
+                s.vx = Math.cos(ang) * spd;
+                s.vy = Math.sin(ang) * spd;
+                s.portalCooldown = 0.48;
+                s.trail = [];
+                SFX.warp();
+                spawnParticles(pcx, pcy, "#2dd4bf", 14, 240);
+                spawnParticles(ocx, ocy, "#e879f9", 16, 260);
+                addFloatText(ocx, ocy - 26, "🌀 WARP!", "#2dd4bf");
+              }
+              break;
+            }
+          }
+        }
+
+        if (s.age % 0.03 < step) {
+          s.trail.push({ x: s.x, y: s.y });
+          if (s.trail.length > 26) s.trail.shift();
+        }
+
+        // Fuse for coil bomb after first impact
+        if (s.fuseTimer > 0) {
+          s.fuseTimer -= step;
+          if (s.fuseTimer <= 0) {
+            s.alive = false;
+            triggerExplosion(s.x, s.y, 160, 72);
+            continue;
+          }
+        }
+
+        // Ground collision
+        if (s.y + s.r > GROUND_Y) {
+          s.y = GROUND_Y - s.r;
+          if (s.type === "chonky" && s.skillUsed && Math.abs(s.vy) > 400) {
+            triggerExplosion(s.x, GROUND_Y - 12, 125, 50);
+          }
+          s.vy = -s.vy * 0.42;
+          s.vx *= 0.72;
+          s.hitCount++;
+          if (s.type === "coil" && s.fuseTimer < 0) s.fuseTimer = 0.55;
+          if (s.type === "uv") {
+            s.alive = false;
+            triggerUvZap(s.x, s.y, 190);
+            continue;
+          }
+        }
+
+        // Shot vs Blocks
+        for (const b of state.blocks) {
+          if (!b.alive || isTriggerMat(b.mat)) continue;
+          const col = circleRectCollide(s.x, s.y, s.r, b.x, b.y, b.w, b.h);
+          if (!col) continue;
+
+          const speed = Math.hypot(s.vx, s.vy);
+          s.hitCount++;
+
+          if (b.mat === "balloon") {
+            damageBlock(b, 999);
+            continue;
+          }
+
+          if (s.type === "uv") {
+            s.alive = false;
+            triggerUvZap(s.x, s.y, 195);
+            break;
+          }
+
+          if (s.type === "coil" && s.fuseTimer < 0) {
+            s.fuseTimer = 0.45;
+          }
+
+          // Calculate impact damage
+          let dmg = (speed * s.mass) / 14.5;
+          if (s.type === "chonky" && s.skillUsed) dmg *= 1.6;
+          if (s.isBoomerangReturning) dmg *= 1.35;
+          if (b.mat === "spring") {
+            SFX.spring();
+            s.y = b.y - s.r - 1;
+            s.vy = -Math.max(760, Math.abs(s.vy) * 1.15);
+            s.vx = Math.max(360, s.vx * 1.12);
+            spawnParticles(b.x + b.w / 2, b.y, "#fde047", 12, 220);
+            addFloatText(b.x + b.w / 2, b.y - 12, "SPRING!", "#fde047");
+          } else if (b.mat === "roller") {
+            SFX.steel();
+            // Kick the heavy tuna barrel rolling forward like a bowling ball!
+            b.vx += Math.max(460, s.vx * 0.95);
+            b.vy -= 40;
+            s.vx *= 0.45;
+            s.vy = -Math.abs(s.vy) * 0.4;
+            spawnParticles(b.x + b.w / 2, b.y + b.h / 2, "#fbbf24", 10, 200);
+            addFloatText(b.x + b.w / 2, b.y - 10, "ROLL!", "#fbbf24");
+          } else if (b.mat === "bumper") {
+            SFX.bounce();
+            s.x += col.nx * col.overlap;
+            s.y += col.ny * col.overlap;
+            const dot = s.vx * col.nx + s.vy * col.ny;
+            s.vx = (s.vx - 2.0 * dot * col.nx) * 1.12;
+            s.vy = (s.vy - 2.0 * dot * col.ny) * 1.12;
+            spawnParticles(s.x, s.y, "#34d399", 8, 180);
+            addFloatText(b.x + b.w / 2, b.y - 8, "BOING!", "#34d399");
+          } else if (b.mat === "steel" || b.mat === "moving_steel") {
+            SFX.steel();
+            s.x += col.nx * col.overlap;
+            s.y += col.ny * col.overlap;
+            const dot = s.vx * col.nx + s.vy * col.ny;
+            s.vx = (s.vx - 1.75 * dot * col.nx) * 0.72;
+            s.vy = (s.vy - 1.75 * dot * col.ny) * 0.72;
+          } else {
+            const prevHp = b.hp;
+            damageBlock(b, dmg);
+            if (!b.alive) {
+              // Smash right through with slight slowdown!
+              const keep = Math.max(0.42, 1 - prevHp / (dmg * 1.45 + 1));
+              s.vx *= keep;
+              s.vy *= keep;
+            } else {
+              // Bounce & transfer momentum
+              s.x += col.nx * col.overlap;
+              s.y += col.ny * col.overlap;
+              b.vx += s.vx * 0.48;
+              b.vy += s.vy * 0.25 - 30;
+              if (b.mat === "seesaw") {
+                // Seesaw catapult impulse to anything on opposite side!
+                const hitLeft = s.x < b.x + b.w / 2;
+                b.tilt = hitLeft ? -0.22 : 0.22;
+                for (const e of state.enemies) {
+                  if (!e.alive) continue;
+                  if (e.x >= b.x - 10 && e.x <= b.x + b.w + 10 && Math.abs(e.y - b.y) < 60) {
+                    e.vy -= 440;
+                    e.vx += hitLeft ? 220 : -220;
+                    damageEnemy(e, 28);
+                  }
+                }
+                for (const ob of state.blocks) {
+                  if (!ob.alive || ob === b || ob.mat === "steel") continue;
+                  if (ob.x + ob.w > b.x && ob.x < b.x + b.w && Math.abs((ob.y + ob.h) - b.y) < 28) {
+                    ob.vy -= 360;
+                    ob.vx += hitLeft ? 180 : -180;
+                  }
+                }
+              }
+              const dot = s.vx * col.nx + s.vy * col.ny;
+              s.vx = (s.vx - 1.5 * dot * col.nx) * 0.62;
+              s.vy = (s.vy - 1.5 * dot * col.ny) * 0.62;
+            }
+          }
+        }
+
+        if (!s.alive) continue;
+
+        // Shot vs Enemies
+        for (const e of state.enemies) {
+          if (!e.alive) continue;
+          const dx = e.x - s.x;
+          const dy = e.y - s.y;
+          const minD = e.r + s.r;
+          const dist = Math.hypot(dx, dy);
+          if (dist < minD) {
+            const speed = Math.hypot(s.vx, s.vy);
+            if (s.type === "uv") {
+              s.alive = false;
+              triggerUvZap(s.x, s.y, 195);
+              break;
+            }
+
+            // Shield Knight Rat frontal block (left side) vs backstab/top slam crit!
+            const isFrontalShield = e.type === "shield_rat" &&
+              s.vx > 20 &&
+              s.x < e.x - 2 &&
+              s.y > e.y - e.r - 4 &&
+              !(s.type === "chonky" && s.skillUsed);
+            if (isFrontalShield) {
+              SFX.shield();
+              damageEnemy(e, 8);
+              s.x = e.x - minD - 2;
+              s.vx = -Math.max(180, Math.abs(s.vx) * 0.52);
+              s.vy = Math.min(s.vy, -110);
+              spawnParticles(e.x - e.r, e.y, "#e2e8f0", 10, 220);
+              addFloatText(e.x - 10, e.y - e.r - 12, "🛡️ BLOCK!", "#cbd5e1");
+              if (s.type === "coil" && s.fuseTimer < 0) s.fuseTimer = 0.2;
+              continue;
+            }
+
+            let dmg = Math.max(24, (speed * s.mass) / 11);
+            if (e.type === "shield_rat" && (s.vx < -20 || s.isBoomerangReturning)) {
+              dmg *= 1.65;
+              SFX.crit();
+              addFloatText(e.x, e.y - e.r - 16, "💥 BACKSTAB!", "#38bdf8");
+            }
+            damageEnemy(e, dmg);
+            e.vx += s.vx * 0.45;
+            e.vy += s.vy * 0.35 - 60;
+            s.vx *= 0.68;
+            s.vy *= 0.68;
+            if (s.type === "coil" && s.fuseTimer < 0) s.fuseTimer = 0.25;
+          }
+        }
+
+        // Expire out-of-bounds or stopped shots
+        if (s.x > WORLD_W + 90 || s.x < -90 || s.y > WORLD_H + 90 || s.age > 6.5) {
+          s.alive = false;
+        } else if (s.hitCount > 0 && Math.hypot(s.vx, s.vy) < 22 && s.y >= GROUND_Y - s.r - 3 && s.fuseTimer < 0) {
+          s.alive = false;
+        }
+      }
+
+      // Update Blocks (only simulate gravity/collapse once a shot has been fired, keeping towers crisp!)
+      if (state.shotFired) {
+        for (const b of state.blocks) {
+          if (!b.alive) continue;
+          if (b.mat === "balloon") {
+            // Check if a wooden plank is still attached below this balloon
+            const tether = b.tetherLen || 10;
+            const hasPlank = state.blocks.some(pl =>
+              pl.alive && pl !== b && pl.mat === "wood" &&
+              Math.abs((pl.x + pl.w / 2) - (b.x + b.w / 2)) < (pl.w / 2 + 14) &&
+              Math.abs((b.y + b.h + tether) - pl.y) < 18
+            );
+            if (!hasPlank) {
+              // Detached balloon floats upward & drifts away into the night sky!
+              b.vy = Math.max(-260, b.vy - 320 * step);
+              b.y += b.vy * step;
+              b.x += Math.sin(b.y * 0.04) * 45 * step;
+              if (b.y < -180) b.alive = false;
+            }
+            continue;
+          }
+
+          if (isStaticMat(b.mat)) {
+            b.tilt *= 0.92;
+            continue;
+          }
+
+          // Check if hanging directly under an alive balloon (respecting tetherLen)
+          const supportedByBalloon = state.blocks.some(bl =>
+            bl.alive && bl.mat === "balloon" &&
+            Math.abs((bl.x + bl.w / 2) - (b.x + b.w / 2)) < (b.w / 2 + 14) &&
+            Math.abs((bl.y + bl.h + (bl.tetherLen || 10)) - b.y) < 18
+          );
+          if (supportedByBalloon) {
+            b.vx *= 0.82;
+            b.vy = 0;
+            b.tilt *= 0.8;
+            continue;
+          }
+
+          b.vy += GRAVITY * step;
+          b.x += b.vx * step;
+          b.y += b.vy * step;
+          if (b.mat === "roller") {
+            b.vx *= 0.992;
+            b.tilt += (b.vx * step) / (b.w * 0.5);
+            if (b.portalCooldown > 0) b.portalCooldown = Math.max(0, b.portalCooldown - step);
+            else {
+              const rcx = b.x + b.w / 2, rcy = b.y + b.h / 2;
+              for (const pb of state.blocks) {
+                if (!pb.alive || pb.mat !== "portal_in") continue;
+                if (Math.hypot(rcx - (pb.x + pb.w / 2), rcy - (pb.y + pb.h / 2)) < 36) {
+                  const out = state.blocks.find(ob => ob.alive && ob.mat === "portal_out" && ob.pairId === pb.pairId);
+                  if (out) {
+                    const ang = out.outAngle || 0;
+                    const spd = Math.max(520, Math.hypot(b.vx, b.vy));
+                    b.x = out.x + out.w / 2 + Math.cos(ang) * 26 - b.w / 2;
+                    b.y = out.y + out.h / 2 + Math.sin(ang) * 26 - b.h / 2;
+                    b.vx = Math.cos(ang) * spd;
+                    b.vy = Math.sin(ang) * spd;
+                    b.portalCooldown = 0.55;
+                    SFX.warp();
+                    spawnParticles(out.x + out.w / 2, out.y + out.h / 2, "#2dd4bf", 14, 240);
+                  }
+                  break;
+                }
+              }
+            }
+          } else {
+            b.vx *= 0.94;
+          }
+
+          // Ground contact
+          if (b.y + b.h > GROUND_Y) {
+            const impactSpd = b.vy;
+            b.y = GROUND_Y - b.h;
+            b.vy = 0;
+            b.vx *= 0.75;
+            if ((b.mat === "tnt" || b.mat === "zapper") && impactSpd > 135) {
+              damageBlock(b, 999);
+            } else if (impactSpd > 260) {
+              damageBlock(b, (impactSpd - 220) * 0.085);
+            }
+          }
+        }
+
+        // Block-on-block stacking & horizontal knockback (3 iterations for solid stability)
+        for (let iter = 0; iter < 3; iter++) {
+          for (let i = 0; i < state.blocks.length; i++) {
+            const a = state.blocks[i];
+            if (!a.alive || a.mat === "balloon" || isTriggerMat(a.mat)) continue;
+            for (let j = i + 1; j < state.blocks.length; j++) {
+              const b = state.blocks[j];
+              if (!b.alive || b.mat === "balloon" || isTriggerMat(b.mat)) continue;
+              const overlapX = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+              const overlapY = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+              if (overlapX > 0 && overlapY > 0) {
+                const aStatic = isStaticMat(a.mat);
+                const bStatic = isStaticMat(b.mat);
+                if (overlapY <= overlapX) {
+                  // Vertical stack resolution
+                  if (a.y < b.y) {
+                    const relVy = a.vy - b.vy;
+                    if (!aStatic) {
+                      a.y -= overlapY;
+                      if ((a.mat === "tnt" || a.mat === "zapper") && relVy > 130) {
+                        damageBlock(a, 999);
+                      } else if ((b.mat === "tnt" || b.mat === "zapper") && relVy > 130) {
+                        damageBlock(b, 999);
+                      } else if (relVy > 220) {
+                        damageBlock(a, (relVy - 180) * 0.06);
+                        damageBlock(b, (relVy - 180) * 0.06);
+                      }
+                      a.vy = Math.min(a.vy, b.vy);
+                      a.vx *= 0.85;
+                    }
+                  } else {
+                    const relVy = b.vy - a.vy;
+                    if (!bStatic) {
+                      b.y -= overlapY;
+                      if ((a.mat === "tnt" || a.mat === "zapper") && relVy > 130) {
+                        damageBlock(a, 999);
+                      } else if ((b.mat === "tnt" || b.mat === "zapper") && relVy > 130) {
+                        damageBlock(b, 999);
+                      } else if (relVy > 220) {
+                        damageBlock(a, (relVy - 180) * 0.06);
+                        damageBlock(b, (relVy - 180) * 0.06);
+                      }
+                      b.vy = Math.min(b.vy, a.vy);
+                      b.vx *= 0.85;
+                    }
+                  }
+                } else {
+                  // Horizontal push (+ bowling tuna roller smash!)
+                  if (a.mat === "roller" && Math.abs(a.vx) > 150 && !bStatic) {
+                    damageBlock(b, Math.abs(a.vx) * 0.14);
+                    b.vx += a.vx * 0.65;
+                  } else if (b.mat === "roller" && Math.abs(b.vx) > 150 && !aStatic) {
+                    damageBlock(a, Math.abs(b.vx) * 0.14);
+                    a.vx += b.vx * 0.65;
+                  }
+                  const push = overlapX * 0.5;
+                  if (a.x < b.x) {
+                    if (!aStatic) a.x -= push;
+                    if (!bStatic) b.x += push;
+                    const avgVx = (a.vx + b.vx) * 0.5;
+                    if (!aStatic) a.vx = avgVx;
+                    if (!bStatic) b.vx = avgVx;
+                  } else {
+                    if (!aStatic) a.x += push;
+                    if (!bStatic) b.x -= push;
+                    const avgVx = (a.vx + b.vx) * 0.5;
+                    if (!aStatic) a.vx = avgVx;
+                    if (!bStatic) b.vx = avgVx;
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        // Center-of-Mass Tipping Physics: if one pillar is gone, unsupported roofs/floors tilt & collapse!
+        for (const a of state.blocks) {
+          if (!a.alive || isStaticMat(a.mat) || a.mat === "balloon" || a.mat === "roller") continue;
+          const onGround = a.y + a.h >= GROUND_Y - 3;
+          if (onGround) {
+            // Upright pillars leaning too far collapse or settle
+            if (a.h > a.w * 1.6 && Math.abs(a.vx) > 45) {
+              a.tilt = Math.max(-0.55, Math.min(0.55, a.tilt + a.vx * 0.0022 * step));
+            } else {
+              a.tilt *= 0.88;
+            }
+            continue;
+          }
+
+          // Check if held up by a balloon
+          const heldByBalloon = state.blocks.some(bl =>
+            bl.alive && bl.mat === "balloon" &&
+            Math.abs((bl.x + bl.w / 2) - (a.x + a.w / 2)) < (a.w / 2 + 14) &&
+            Math.abs((bl.y + bl.h + (bl.tetherLen || 10)) - a.y) < 18
+          );
+          if (heldByBalloon) continue;
+
+          // Compute horizontal support interval [minSupX, maxSupX] directly underneath block 'a'
+          let minSupX = Infinity;
+          let maxSupX = -Infinity;
+          let supporters = [];
+          for (const b of state.blocks) {
+            if (!b.alive || b === a || b.mat === "balloon" || isTriggerMat(b.mat)) continue;
+            const ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+            if (ox > 1 && Math.abs((a.y + a.h) - b.y) < 10) {
+              minSupX = Math.min(minSupX, Math.max(a.x, b.x));
+              maxSupX = Math.max(maxSupX, Math.min(a.x + a.w, b.x + b.w));
+              supporters.push(b);
+            }
+          }
+
+          if (supporters.length > 0) {
+            const cx = a.x + a.w / 2;
+            const margin = 4;
+            if (cx < minSupX - margin) {
+              // Center of mass overhangs LEFT -> tip & tumble left!
+              const leverage = Math.min(1.6, (minSupX - cx) / (a.w * 0.35));
+              const accel = 520 * leverage;
+              a.vx -= accel * step;
+              a.tilt = Math.max(-0.62, a.tilt - 2.6 * leverage * step);
+              // Push lone right supporter slightly right & damage it under uneven load
+              supporters.forEach(sb => {
+                if (sb.mat !== "steel" && sb.mat !== "moving_steel") {
+                  sb.vx += 130 * leverage * step;
+                  damageBlock(sb, 14 * step);
+                }
+              });
+              // Carry everything sitting above 'a' into the tumble!
+              for (const top of state.blocks) {
+                if (top.alive && top !== a && top.y + top.h <= a.y + 8 && top.x + top.w > a.x && top.x < a.x + a.w) {
+                  top.vx -= accel * 0.9 * step;
+                  top.tilt = Math.max(-0.55, top.tilt - 2.0 * step);
+                }
+              }
+              for (const en of state.enemies) {
+                if (en.alive && en.y + en.r <= a.y + 12 && en.x > a.x && en.x < a.x + a.w) {
+                  en.vx -= accel * 0.85 * step;
+                }
+              }
+            } else if (cx > maxSupX + margin) {
+              // Center of mass overhangs RIGHT -> tip & tumble right!
+              const leverage = Math.min(1.6, (cx - maxSupX) / (a.w * 0.35));
+              const accel = 520 * leverage;
+              a.vx += accel * step;
+              a.tilt = Math.min(0.62, a.tilt + 2.6 * leverage * step);
+              supporters.forEach(sb => {
+                if (sb.mat !== "steel" && sb.mat !== "moving_steel") {
+                  sb.vx -= 130 * leverage * step;
+                  damageBlock(sb, 14 * step);
+                }
+              });
+              for (const top of state.blocks) {
+                if (top.alive && top !== a && top.y + top.h <= a.y + 8 && top.x + top.w > a.x && top.x < a.x + a.w) {
+                  top.vx += accel * 0.9 * step;
+                  top.tilt = Math.min(0.55, top.tilt + 2.0 * step);
+                }
+              }
+              for (const en of state.enemies) {
+                if (en.alive && en.y + en.r <= a.y + 12 && en.x > a.x && en.x < a.x + a.w) {
+                  en.vx += accel * 0.85 * step;
+                }
+              }
+            } else {
+              // Safely supported on pillars -> settle back flat & level!
+              a.tilt *= 0.8;
+              if (Math.abs(a.tilt) < 0.005) a.tilt = 0;
+            }
+          }
+        }
+
+        // Update Enemies (gravity + crushing from falling blocks!)
+        for (const e of state.enemies) {
+          if (!e.alive) continue;
+          e.bobPhase += step * 5;
+          e.vy += GRAVITY * step;
+          e.x += e.vx * step;
+          e.y += e.vy * step;
+          e.vx *= 0.92;
+
+          if (e.y + e.r > GROUND_Y) {
+            const impact = e.vy;
+            e.y = GROUND_Y - e.r;
+            e.vy = 0;
+            e.vx *= 0.72;
+            if (impact > 180) damageEnemy(e, (impact - 140) * 0.19);
+          }
+
+          if (e.x > WORLD_W + 60 || e.x < -60) {
+            damageEnemy(e, 999);
+            continue;
+          }
+
+          // Enemy vs Blocks
+          for (const b of state.blocks) {
+            if (!b.alive || b.mat === "balloon" || isTriggerMat(b.mat)) continue;
+            const col = circleRectCollide(e.x, e.y, e.r, b.x, b.y, b.w, b.h);
+            if (!col) continue;
+            e.x += col.nx * col.overlap;
+            e.y += col.ny * col.overlap;
+            const relSpd = Math.hypot(b.vx - e.vx, b.vy - e.vy);
+            if (col.ny < -0.5) {
+              // Resting on top of block
+              e.vy = Math.min(e.vy, b.vy);
+            } else if (relSpd > 140) {
+              // Crushed or slammed by moving block!
+              damageEnemy(e, (relSpd - 110) * 0.18);
+            }
+          }
+        }
+      } else {
+        for (const e of state.enemies) {
+          if (e.alive) e.bobPhase += step * 4.5;
+        }
+      }
+
+      // Particles & Lightnings & FloatTexts
+      for (const p of state.particles) {
+        p.life -= step;
+        if (!String(p.color).startsWith("ring-")) {
+          p.vy += 420 * step;
+          p.x += p.vx * step;
+          p.y += p.vy * step;
+        }
+      }
+      state.particles = state.particles.filter(p => p.life > 0);
+      state.lightnings.forEach(l => l.life -= step);
+      state.lightnings = state.lightnings.filter(l => l.life > 0);
+      state.floatTexts.forEach(f => { f.life -= step; f.y += f.vy * step; });
+      state.floatTexts = state.floatTexts.filter(f => f.life > 0);
+      state.shake *= 0.86;
+
+
+
+      // Turn & Win/Loss Evaluation
+      const aliveEnemies = state.enemies.filter(e => e.alive).length;
+      const hasActiveShots = state.activeShots.some(s => s.alive);
+
+      if (state.phase === "flying" || state.phase === "settling") {
+        if (aliveEnemies === 0) {
+          state.phase = "settling";
+          state.settleTimer += step;
+          if (state.settleTimer > 0.85) finishStage(true);
+        } else if (!hasActiveShots) {
+          const movingObjects = state.blocks.some(b => b.alive && Math.hypot(b.vx, b.vy) > 35) ||
+                                state.enemies.some(e => e.alive && Math.hypot(e.vx, e.vy) > 35);
+          state.settleTimer += step;
+          if (!movingObjects && state.settleTimer > 0.55 || state.settleTimer > 2.2) {
+            if (state.ammoQueue.length > 0) {
+              const lastFin = [...state.activeShots].reverse().find(s => s.trail && s.trail.length > 3);
+              if (lastFin) state.lastShotTrail = lastFin.trail.slice();
+              state.phase = "ready";
+              state.settleTimer = 0;
+              updateHud();
+            } else {
+              finishStage(false);
+            }
+          }
+        }
+      }
+    }
+
+    function finishStage(won) {
+      if (state.phase === "won" || state.phase === "lost") return;
+      state.phase = won ? "won" : "lost";
+
+      const overlay = document.getElementById("resultOverlay");
+      const btnNext = document.getElementById("btnNextStage");
+      const btnFailAd = document.getElementById("btnFailAdAmmo");
+      const btnRetry = document.getElementById("btnResultRetry");
+
+      document.getElementById("resBadge").textContent = `STAGE ${state.stageNum} / ${TOTAL_STAGES}`;
+
+      if (won) {
+        SFX.clear();
+        const leftAmmo = state.ammoQueue.length;
+        const bonus = leftAmmo * 1500;
+        state.score += bonus;
+        const stars = leftAmmo >= 2 ? 3 : leftAmmo === 1 ? 2 : 1;
+
+        const prevStars = save.stars[state.stageNum] || 0;
+        if (stars > prevStars) save.stars[state.stageNum] = stars;
+        if (state.stageNum < TOTAL_STAGES && save.unlocked <= state.stageNum) {
+          save.unlocked = state.stageNum + 1;
+        }
+        persistSave();
+
+        if (state.isFinal200) {
+          document.getElementById("resTitle").textContent = t("clearAllTitle");
+          document.getElementById("resSubtitle").textContent = t("clearAllSub");
+          sendStage200ClearNotification();
+        } else if (state.isFinal100) {
+          document.getElementById("resTitle").textContent = t("clear100Title");
+          document.getElementById("resSubtitle").textContent = t("clear100Sub");
+        } else {
+          document.getElementById("resTitle").textContent = t("clearTitle");
+          document.getElementById("resSubtitle").textContent = t("clearSub", { b: bonus.toLocaleString() });
+        }
+        document.getElementById("resStars").textContent = "★".repeat(stars) + "☆".repeat(3 - stars);
+        btnNext.classList.toggle("hidden", state.stageNum >= TOTAL_STAGES);
+        btnFailAd.classList.add("hidden");
+      } else {
+        SFX.fail();
+        const rem = state.enemies.filter(e => e.alive).length;
+        document.getElementById("resTitle").textContent = t("failTitle");
+        document.getElementById("resStars").textContent = "☆☆☆";
+        document.getElementById("resSubtitle").textContent = t("failSub", { e: rem });
+        btnNext.classList.add("hidden");
+        btnFailAd.classList.remove("hidden");
+      }
+
+      document.getElementById("resScore").textContent = state.score.toLocaleString();
+      document.getElementById("resAmmo").textContent = state.ammoQueue.length;
+      document.getElementById("resTotalStars").textContent = `${getTotalStars()} / ${TOTAL_MAX_STARS}`;
+
+      // 10th retry AD button logic (same proven rule as Part 1)
+      const isAdRetry = (save.retryCount + 1) % 10 === 0;
+      btnRetry.textContent = isAdRetry ? t("adRetryFull") : t("retryFull");
+      btnRetry.classList.toggle("ad-retry", isAdRetry);
+
+      updateHud();
+      overlay.classList.remove("hidden");
+    }
+
+    /* -------------------- Rendering -------------------- */
+    function drawBackground() {
+      const theme = CHAPTER_THEMES[state.chIdx] || CHAPTER_THEMES[0];
+      const topWorldY = Math.min(-40, -offsetY / viewScale - 40);
+      const botWorldY = Math.max(WORLD_H + 40, (viewH - offsetY) / viewScale + 40);
+      const leftWorldX = Math.min(-60, camX - offsetX / viewScale - 60);
+      const rightWorldX = Math.max(WORLD_W + 60, camX + (viewW - offsetX) / viewScale + 60);
+
+      const grad = ctx.createLinearGradient(0, topWorldY, 0, GROUND_Y);
+      grad.addColorStop(0, theme.skyTop);
+      grad.addColorStop(0.62, theme.skyMid);
+      grad.addColorStop(1, theme.skyBot);
+      ctx.fillStyle = grad;
+      ctx.fillRect(leftWorldX, topWorldY, rightWorldX - leftWorldX, GROUND_Y - topWorldY);
+
+      // Twinkling night stars (or drifting snowflakes in snowy chapters)
+      const nowSec = performance.now() * 0.001;
+      ctx.fillStyle = theme.snow ? "rgba(224, 242, 254, 0.72)" : "rgba(255, 255, 255, 0.45)";
+      const starCoords = [
+        [110, -140], [260, -80], [420, -170], [590, -110], [740, -190], [920, -130], [1080, -70],
+        [160, 40], [340, 20], [510, 65], [680, 15], [840, 50], [970, -20], [1120, 45]
+      ];
+      starCoords.forEach(([sx, sy], idx) => {
+        if (theme.snow) {
+          const fx = (sx + Math.sin(nowSec + idx) * 26 + 1200) % 1200;
+          const fy = ((sy + 200 + nowSec * (28 + (idx % 3) * 10)) % (GROUND_Y - topWorldY)) + topWorldY;
+          ctx.beginPath();
+          ctx.arc(fx, fy, idx % 2 === 0 ? 3.0 : 2.0, 0, Math.PI * 2);
+          ctx.fill();
+          return;
+        }
+        if (sy < topWorldY) return;
+        ctx.beginPath();
+        ctx.arc(sx, sy, idx % 3 === 0 ? 2.4 : 1.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Moon positioned nicely in upper sky
+      const moonY = Math.max(topWorldY + 85, Math.min(105, topWorldY + 130));
+      ctx.fillStyle = "rgba(255, 251, 235, 0.9)";
+      ctx.beginPath();
+      ctx.arc(1020, moonY, 34, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = theme.skyTop;
+      ctx.beginPath();
+      ctx.arc(1034, moonY - 9, 28, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Alley house silhouettes
+      ctx.fillStyle = "rgba(10, 14, 28, 0.55)";
+      const houses = [
+        [20, 390, 140, 190], [180, 420, 120, 160], [330, 370, 150, 210],
+        [520, 430, 130, 150], [690, 395, 160, 185], [900, 360, 145, 220], [1070, 410, 130, 170]
+      ];
+      houses.forEach(([hx, hy, hw, hh], idx) => {
+        ctx.fillRect(hx, hy, hw, hh);
+        // Warm alley windows
+        ctx.fillStyle = idx % 2 === 0 ? "rgba(251, 191, 36, 0.25)" : "rgba(251, 146, 60, 0.2)";
+        ctx.fillRect(hx + 22, hy + 28, 22, 26);
+        ctx.fillRect(hx + hw - 44, hy + 28, 22, 26);
+        ctx.fillStyle = "rgba(10, 14, 28, 0.55)";
+      });
+
+      // Streetlamp glow near slingshot
+      const lampGrad = ctx.createRadialGradient(130, 300, 4, 130, 300, 140);
+      lampGrad.addColorStop(0, "rgba(253, 224, 71, 0.32)");
+      lampGrad.addColorStop(1, "rgba(253, 224, 71, 0)");
+      ctx.fillStyle = lampGrad;
+      ctx.beginPath();
+      ctx.arc(130, 300, 140, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Ground asphalt & curb extended to bottom of screen
+      ctx.fillStyle = theme.ground;
+      ctx.fillRect(leftWorldX, GROUND_Y, rightWorldX - leftWorldX, botWorldY - GROUND_Y);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
+      ctx.fillRect(leftWorldX, GROUND_Y, rightWorldX - leftWorldX, 5);
+    }
+
+    function drawCatProjectile(x, y, r, type, rageMode = false, c = ctx) {
+      const prevCtx = ctx;
+      // Temporarily bind helper drawing to target context c
+      return (function(ctx) {
+      ctx.save();
+      ctx.translate(x, y);
+
+      if (type === "coil") {
+        // Red-Orange Explosive Yarn Bomb
+        ctx.fillStyle = "#dc2626";
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#fca5a5";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.72, 0.3, Math.PI * 1.3);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.45, 2.2, Math.PI * 2.1);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.65, -r * 0.45);
+        ctx.quadraticCurveTo(0, r * 0.4, r * 0.7, -r * 0.2);
+        ctx.stroke();
+        // Lit bomb fuse & spark
+        ctx.strokeStyle = "#fde68a";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(r * 0.4, -r * 0.8);
+        ctx.lineTo(r * 0.85, -r * 1.2);
+        ctx.stroke();
+        ctx.fillStyle = "#fbbf24";
+        ctx.beginPath();
+        ctx.arc(r * 0.9, -r * 1.22, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (type === "uv") {
+        // Electric Golden-Purple Cat Collar Thunder Bell
+        const g = ctx.createRadialGradient(0, 0, 2, 0, 0, r * 1.45);
+        g.addColorStop(0, "#fef08a");
+        g.addColorStop(0.5, "#a855f7");
+        g.addColorStop(1, "rgba(168, 85, 247, 0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 1.45, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#facc15";
+        ctx.strokeStyle = "#92400e";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.82, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Bell slit
+        ctx.fillStyle = "#451a03";
+        ctx.beginPath();
+        ctx.arc(0, r * 0.25, r * 0.22, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillRect(-r * 0.45, r * 0.2, r * 0.9, 3);
+      } else {
+        // Cat faces (cheese, calico, chonky, boomerang)
+        const baseColor = type === "boomerang" ? "#1e293b" : type === "calico" ? "#fef3c7" : type === "chonky" ? "#ea580c" : "#fb923c";
+        // Ears
+        ctx.fillStyle = baseColor;
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.8, -r * 0.35);
+        ctx.lineTo(-r * 0.55, -r * 1.15);
+        ctx.lineTo(-r * 0.1, -r * 0.72);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(r * 0.8, -r * 0.35);
+        ctx.lineTo(r * 0.55, -r * 1.15);
+        ctx.lineTo(r * 0.1, -r * 0.72);
+        ctx.closePath();
+        ctx.fill();
+
+        // Body circle
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Tuxedo Boomerang Cat white muzzle + cyan bandit headband
+        if (type === "boomerang") {
+          ctx.fillStyle = "#f8fafc";
+          ctx.beginPath();
+          ctx.ellipse(0, r * 0.34, r * 0.68, r * 0.48, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#38bdf8";
+          ctx.fillRect(-r * 0.92, -r * 0.52, r * 1.84, r * 0.24);
+          ctx.strokeStyle = "#fde047";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 1.06, -0.5, 0.9);
+          ctx.stroke();
+        }
+
+        // Calico patches
+        if (type === "calico") {
+          ctx.fillStyle = "#f97316";
+          ctx.beginPath();
+          ctx.arc(-r * 0.4, -r * 0.25, r * 0.42, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#334155";
+          ctx.beginPath();
+          ctx.arc(r * 0.45, r * 0.25, r * 0.38, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Flushed angry cheeks
+        ctx.fillStyle = "rgba(239, 68, 68, 0.35)";
+        ctx.beginPath();
+        ctx.ellipse(-r * 0.52, r * 0.16, r * 0.22, r * 0.13, 0, 0, Math.PI * 2);
+        ctx.ellipse(r * 0.52, r * 0.16, r * 0.22, r * 0.13, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Fierce white sclera + sharp pinpoint angry pupils
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.arc(-r * 0.32, -r * 0.08, r * 0.22, 0, Math.PI * 2);
+        ctx.arc(r * 0.32, -r * 0.08, r * 0.22, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = rageMode ? "#dc2626" : "#0f172a";
+        ctx.beginPath();
+        ctx.arc(-r * 0.28, -r * 0.06, r * 0.11, 0, Math.PI * 2);
+        ctx.arc(r * 0.28, -r * 0.06, r * 0.11, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Thick furrowed V-shaped furious eyebrows!
+        ctx.strokeStyle = "#1c1917";
+        ctx.lineWidth = Math.max(2.6, r * 0.16);
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.62, -r * 0.42);
+        ctx.lineTo(-r * 0.08, -r * 0.16);
+        ctx.moveTo(r * 0.62, -r * 0.42);
+        ctx.lineTo(r * 0.08, -r * 0.16);
+        ctx.stroke();
+
+        // Snarling open mouth with sharp white fangs!
+        ctx.fillStyle = "#991b1b";
+        ctx.beginPath();
+        ctx.ellipse(0, r * 0.34, r * 0.34, r * 0.22, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#1c1917";
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        // Sharp little cat fangs
+        ctx.fillStyle = "#ffffff";
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.22, r * 0.2);
+        ctx.lineTo(-r * 0.14, r * 0.36);
+        ctx.lineTo(-r * 0.06, r * 0.2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(r * 0.22, r * 0.2);
+        ctx.lineTo(r * 0.14, r * 0.36);
+        ctx.lineTo(r * 0.06, r * 0.2);
+        ctx.closePath();
+        ctx.fill();
+
+        // Nose
+        ctx.fillStyle = "#fb7185";
+        ctx.beginPath();
+        ctx.arc(0, r * 0.08, r * 0.1, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Red anime anger vein mark (💢) on forehead when pulling sling or flying!
+        if (rageMode) {
+          ctx.strokeStyle = "#ef4444";
+          ctx.lineWidth = 2;
+          const vx = r * 0.56;
+          const vy = -r * 0.56;
+          ctx.beginPath();
+          ctx.moveTo(vx - 4, vy - 2); ctx.lineTo(vx - 1, vy - 1); ctx.lineTo(vx - 2, vy - 5);
+          ctx.moveTo(vx + 4, vy + 2); ctx.lineTo(vx + 1, vy + 1); ctx.lineTo(vx + 2, vy + 5);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+      })(c);
+    }
+
+    function drawSlingshotAndAmmo() {
+      // Waiting ammo queue behind slingshot
+      state.ammoQueue.forEach((type, idx) => {
+        if (idx === 0 && state.phase === "ready") return;
+        const qx = SLING_X - 58 - idx * 38;
+        const qy = GROUND_Y - 18;
+        if (qx > 16) drawCatProjectile(qx, qy, 15, type);
+      });
+
+      // Slingshot back fork
+      ctx.strokeStyle = "#78350f";
+      ctx.lineWidth = 10;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(SLING_X, GROUND_Y);
+      ctx.lineTo(SLING_X, SLING_Y + 42);
+      ctx.lineTo(SLING_X + 16, SLING_Y - 8);
+      ctx.stroke();
+
+      const drawX = state.dragging ? state.dragX : SLING_X;
+      const drawY = state.dragging ? state.dragY : SLING_Y;
+
+      // Back rubber band
+      if (state.phase === "ready" && state.ammoQueue.length > 0) {
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(SLING_X + 16, SLING_Y - 8);
+        ctx.lineTo(drawX, drawY);
+        ctx.stroke();
+      }
+
+      // Trajectory preview dots while dragging (includes Magnet bending & Portal warp!)
+      if (state.dragging && state.ammoQueue.length > 0) {
+        let pvx = (SLING_X - drawX) * LAUNCH_POWER;
+        let pvy = (SLING_Y - drawY) * LAUNCH_POWER;
+        let px = SLING_X;
+        let py = SLING_Y;
+        let warped = false;
+        const steps = state.proAim ? 46 : 18;
+        const dtStep = 0.042;
+        for (let i = 1; i <= steps; i++) {
+          const sub = 2;
+          const hdt = dtStep / sub;
+          for (let k = 0; k < sub; k++) {
+            pvy += GRAVITY * hdt;
+            for (const mb of state.blocks) {
+              if (!mb.alive || mb.mat !== "magnet") continue;
+              const mdx = (mb.x + mb.w / 2) - px;
+              const mdy = (mb.y + mb.h / 2) - py;
+              const dist = Math.hypot(mdx, mdy);
+              const rad = mb.magRadius || 165;
+              if (dist < rad && dist > 18) {
+                const norm = 1 - dist / rad;
+                const pull = (mb.magStrength || 1280) * (0.45 + norm * 0.95);
+                if (dist > 44) {
+                  pvx += (mdx / dist) * pull * hdt;
+                  pvy += (mdy / dist) * pull * hdt;
+                } else {
+                  const curSpd = Math.hypot(pvx, pvy) || 1;
+                  pvx += (pvx / curSpd) * 260 * hdt;
+                  pvy += 320 * hdt;
+                }
+              }
+            }
+            px += pvx * hdt;
+            py += pvy * hdt;
+            if (!warped) {
+              for (const pb of state.blocks) {
+                if (!pb.alive || pb.mat !== "portal_in") continue;
+                if (Math.hypot(px - (pb.x + pb.w / 2), py - (pb.y + pb.h / 2)) < 32) {
+                  const out = state.blocks.find(ob => ob.alive && ob.mat === "portal_out" && ob.pairId === pb.pairId);
+                  if (out) {
+                    const ang = out.outAngle || 0;
+                    const spd = Math.max(660, Math.hypot(pvx, pvy) * 1.08);
+                    px = out.x + out.w / 2 + Math.cos(ang) * 28;
+                    py = out.y + out.h / 2 + Math.sin(ang) * 28;
+                    pvx = Math.cos(ang) * spd;
+                    pvy = Math.sin(ang) * spd;
+                    warped = true;
+                  }
+                  break;
+                }
+              }
+            }
+          }
+          if (py > GROUND_Y || px > WORLD_W || px < 0) break;
+          ctx.fillStyle = warped
+            ? `rgba(45, 212, 191, ${Math.max(0.25, 0.9 - i / (steps + 4))})`
+            : state.proAim
+              ? "rgba(52, 211, 153, 0.88)"
+              : `rgba(255, 255, 255, ${0.85 - i / (steps + 2)})`;
+          ctx.beginPath();
+          ctx.arc(px, py, state.proAim ? 4.2 : 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Loaded projectile in sling
+      if (state.phase === "ready" && state.ammoQueue.length > 0) {
+        const type = state.ammoQueue[0];
+        const r = type === "chonky" ? 23 : 18;
+        drawCatProjectile(drawX, drawY, r, type, state.dragging);
+
+        // Front rubber band
+        ctx.strokeStyle = "#fbbf24";
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(SLING_X - 16, SLING_Y - 8);
+        ctx.lineTo(drawX, drawY);
+        ctx.stroke();
+      }
+
+      // Slingshot front fork
+      ctx.strokeStyle = "#92400e";
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(SLING_X, SLING_Y + 42);
+      ctx.lineTo(SLING_X - 16, SLING_Y - 8);
+      ctx.stroke();
+    }
+
+    function drawBlocks() {
+      const nowSec = performance.now() * 0.001;
+
+      // Draw dashed warp energy link between paired IN -> OUT portals first (behind blocks)
+      for (const pb of state.blocks) {
+        if (!pb.alive || pb.mat !== "portal_in") continue;
+        const out = state.blocks.find(ob => ob.alive && ob.mat === "portal_out" && ob.pairId === pb.pairId);
+        if (out) {
+          ctx.save();
+          ctx.setLineDash([8, 8]);
+          ctx.lineDashOffset = -nowSec * 36;
+          ctx.strokeStyle = "rgba(45, 212, 191, 0.35)";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(pb.x + pb.w / 2, pb.y + pb.h / 2);
+          ctx.lineTo(out.x + out.w / 2, out.y + out.h / 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      for (const b of state.blocks) {
+        if (!b.alive) continue;
+        ctx.save();
+        const cx = b.x + b.w / 2;
+        const cy = b.y + b.h / 2;
+        if (b.tilt) {
+          ctx.translate(cx, cy);
+          ctx.rotate(b.tilt);
+          ctx.translate(-cx, -cy);
+        }
+
+        if (b.mat === "wood" || b.mat === "seesaw") {
+          // Detailed wooden crate / alley plank with cross-brace & nails
+          ctx.fillStyle = b.mat === "seesaw" ? "#eab308" : "#b45309";
+          ctx.strokeStyle = "#451a03";
+          ctx.lineWidth = 2;
+          ctx.fillRect(b.x, b.y, b.w, b.h);
+          ctx.strokeRect(b.x, b.y, b.w, b.h);
+          // Wood plank stripes & inner frame
+          ctx.fillStyle = b.mat === "seesaw" ? "#facc15" : "#d97706";
+          ctx.fillRect(b.x + 3, b.y + 3, Math.max(0, b.w - 6), Math.max(0, b.h - 6));
+          ctx.strokeStyle = "rgba(69, 26, 3, 0.45)";
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(b.x + 3, b.y + 3);
+          ctx.lineTo(b.x + b.w - 3, b.y + b.h - 3);
+          ctx.moveTo(b.x + b.w - 3, b.y + 3);
+          ctx.lineTo(b.x + 3, b.y + b.h - 3);
+          ctx.stroke();
+        } else if (b.mat === "brick") {
+          // Staggered red alley brick wall texture
+          ctx.fillStyle = "#991b1b";
+          ctx.fillRect(b.x, b.y, b.w, b.h);
+          ctx.strokeStyle = "rgba(254, 226, 226, 0.35)";
+          ctx.lineWidth = 1.4;
+          const rowH = 14;
+          for (let ry = b.y + rowH; ry < b.y + b.h; ry += rowH) {
+            ctx.beginPath();
+            ctx.moveTo(b.x, ry);
+            ctx.lineTo(b.x + b.w, ry);
+            ctx.stroke();
+          }
+          for (let r = 0; r * rowH < b.h; r++) {
+            const ry = b.y + r * rowH;
+            const offset = (r % 2) * 12;
+            for (let rx = b.x + offset + 12; rx < b.x + b.w - 4; rx += 24) {
+              ctx.beginPath();
+              ctx.moveTo(rx, ry);
+              ctx.lineTo(rx, Math.min(b.y + b.h, ry + rowH));
+              ctx.stroke();
+            }
+          }
+          ctx.strokeStyle = "#450a0a";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(b.x, b.y, b.w, b.h);
+        } else if (b.mat === "glass") {
+          // Alley glass window pane with crisp diagonal reflection
+          ctx.fillStyle = "rgba(125, 211, 252, 0.38)";
+          ctx.strokeStyle = "#e0f2fe";
+          ctx.lineWidth = 2;
+          ctx.fillRect(b.x, b.y, b.w, b.h);
+          ctx.strokeRect(b.x, b.y, b.w, b.h);
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.72)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(b.x + 4, b.y + Math.min(b.h - 4, 18));
+          ctx.lineTo(b.x + Math.min(b.w - 4, 18), b.y + 4);
+          ctx.stroke();
+        } else if (b.mat === "ice") {
+          // Crystalline Frost Ice Block (shatters into splash shards!)
+          const ig = ctx.createLinearGradient(b.x, b.y, b.x + b.w, b.y + b.h);
+          ig.addColorStop(0, "rgba(186, 230, 253, 0.88)");
+          ig.addColorStop(0.5, "rgba(56, 189, 248, 0.74)");
+          ig.addColorStop(1, "rgba(14, 116, 144, 0.82)");
+          ctx.fillStyle = ig;
+          ctx.strokeStyle = "#f0f9ff";
+          ctx.lineWidth = 2;
+          ctx.fillRect(b.x, b.y, b.w, b.h);
+          ctx.strokeRect(b.x, b.y, b.w, b.h);
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.8)";
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(b.x + 4, b.y + 4);
+          ctx.lineTo(b.x + Math.min(b.w - 4, 16), b.y + Math.min(b.h - 4, 16));
+          ctx.moveTo(b.x + b.w - 4, b.y + b.h - 4);
+          ctx.lineTo(b.x + Math.max(4, b.w - 16), b.y + Math.max(4, b.h - 16));
+          ctx.stroke();
+        } else if (b.mat === "portal_in" || b.mat === "portal_out") {
+          const isIn = b.mat === "portal_in";
+          const mainCol = isIn ? "#2dd4bf" : "#e879f9";
+          const coreCol = isIn ? "#0f766e" : "#7e22ce";
+          const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, 34);
+          glow.addColorStop(0, isIn ? "rgba(45, 212, 191, 0.7)" : "rgba(232, 121, 249, 0.7)");
+          glow.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 34, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = coreCol;
+          ctx.strokeStyle = mainCol;
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Spinning swirl arcs
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 14, nowSec * (isIn ? 4 : -4), nowSec * (isIn ? 4 : -4) + Math.PI * 1.15);
+          ctx.stroke();
+
+          // Exit launch direction arrow on portal_out
+          if (!isIn) {
+            const ang = b.outAngle || 0;
+            const ax = cx + Math.cos(ang) * 30;
+            const ay = cy + Math.sin(ang) * 30;
+            ctx.strokeStyle = "#fde047";
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(cx + Math.cos(ang) * 14, cy + Math.sin(ang) * 14);
+            ctx.lineTo(ax, ay);
+            ctx.stroke();
+            ctx.fillStyle = "#fde047";
+            ctx.beginPath();
+            ctx.arc(ax, ay, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          ctx.fillStyle = "#ffffff";
+          ctx.font = "900 11px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(isIn ? "IN" : "OUT", cx, cy);
+        } else if (b.mat === "magnet") {
+          // Magnet Curve Coil + pulsing field ring
+          const mRad = b.magRadius || 165;
+          const pulse = 0.55 + Math.sin(nowSec * 4) * 0.25;
+          ctx.save();
+          ctx.setLineDash([7, 7]);
+          ctx.strokeStyle = `rgba(251, 191, 36, ${pulse * 0.45})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(cx, cy, mRad, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+
+          const mg = ctx.createRadialGradient(cx, cy, 6, cx, cy, 38);
+          mg.addColorStop(0, "rgba(251, 191, 36, 0.55)");
+          mg.addColorStop(1, "rgba(251, 191, 36, 0)");
+          ctx.fillStyle = mg;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 38, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#1e293b";
+          ctx.strokeStyle = "#fbbf24";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 22, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Red/Silver U-magnet icon
+          ctx.strokeStyle = "#ef4444";
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.arc(cx, cy + 2, 10, Math.PI, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = "#e2e8f0";
+          ctx.fillRect(cx - 12.5, cy + 2, 5, 7);
+          ctx.fillRect(cx + 7.5, cy + 2, 5, 7);
+        } else if (b.mat === "tnt") {
+          // Rounded red Korean alley LPG gas canister
+          ctx.fillStyle = "#b91c1c";
+          ctx.fillRect(cx - 6, b.y - 4, 12, 6);
+          ctx.fillStyle = "#ef4444";
+          ctx.strokeStyle = "#fecaca";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect ? ctx.roundRect(b.x, b.y + 2, b.w, b.h - 2, 8) : ctx.rect(b.x, b.y + 2, b.w, b.h - 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#fef08a";
+          ctx.font = "bold 16px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("🔥", cx, cy + 2);
+        } else if (b.mat === "roller") {
+          // Giant Golden Bowling Tuna Barrel!
+          const rad = b.w / 2;
+          ctx.fillStyle = "#f59e0b";
+          ctx.strokeStyle = "#fef3c7";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(cx, cy, rad - 1, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#0ea5e9";
+          ctx.beginPath();
+          ctx.arc(cx, cy, rad * 0.62, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#fff";
+          ctx.font = "bold 18px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("🐟", cx, cy + 1);
+        } else if (b.mat === "spring") {
+          // Coiled Alley Spring Jump Pad
+          ctx.strokeStyle = "#94a3b8";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(b.x + 10, b.y + b.h);
+          ctx.lineTo(b.x + b.w - 10, b.y + b.h * 0.55);
+          ctx.lineTo(b.x + 10, b.y + 6);
+          ctx.lineTo(b.x + b.w - 10, b.y + 6);
+          ctx.stroke();
+          ctx.fillStyle = "#facc15";
+          ctx.strokeStyle = "#854d0e";
+          ctx.lineWidth = 2;
+          ctx.fillRect(b.x, b.y, b.w, 8);
+          ctx.strokeRect(b.x, b.y, b.w, 8);
+        } else if (b.mat === "bumper") {
+          // Bouncy playground tire
+          ctx.fillStyle = "#1e293b";
+          ctx.strokeStyle = "#34d399";
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.arc(cx, cy, b.w / 2 - 2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#34d399";
+          ctx.beginPath();
+          ctx.arc(cx, cy, b.w / 5, 0, Math.PI * 2);
+          ctx.fill();
+        } else if (b.mat === "steel" || b.mat === "moving_steel") {
+          // Corrugated metal alley shutter with rivets / hazard stripes
+          ctx.fillStyle = b.mat === "moving_steel" ? "#334155" : "#475569";
+          ctx.fillRect(b.x, b.y, b.w, b.h);
+          ctx.strokeStyle = "rgba(226, 232, 240, 0.25)";
+          ctx.lineWidth = 1.5;
+          for (let sy = b.y + 10; sy < b.y + b.h; sy += 10) {
+            ctx.beginPath();
+            ctx.moveTo(b.x + 2, sy);
+            ctx.lineTo(b.x + b.w - 2, sy);
+            ctx.stroke();
+          }
+          ctx.strokeStyle = b.mat === "moving_steel" ? "#fbbf24" : "#cbd5e1";
+          ctx.lineWidth = 2;
+          ctx.strokeRect(b.x, b.y, b.w, b.h);
+          if (b.mat === "moving_steel") {
+            ctx.fillStyle = "#fbbf24";
+            ctx.fillRect(b.x + 3, cy - 4, b.w - 6, 8);
+          }
+        } else if (b.mat === "zapper") {
+          // Glowing Electric Alley Trap
+          const glow = ctx.createRadialGradient(cx, cy, 4, cx, cy, 42);
+          glow.addColorStop(0, "rgba(192, 132, 252, 0.55)");
+          glow.addColorStop(1, "rgba(192, 132, 252, 0)");
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 42, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = "#3b0764";
+          ctx.strokeStyle = "#d8b4fe";
+          ctx.lineWidth = 2.5;
+          ctx.fillRect(b.x, b.y, b.w, b.h);
+          ctx.strokeRect(b.x, b.y, b.w, b.h);
+          ctx.fillStyle = "#fef08a";
+          ctx.font = "bold 16px sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("⚡", cx, cy + 1);
+        } else if (b.mat === "balloon") {
+          const strLen = b.vy < -5 ? 24 : (b.tetherLen || 10);
+          ctx.strokeStyle = "#e2e8f0";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(cx, b.y + b.h - 4);
+          if (strLen > 28) {
+            // Twin strings gripping left & right edges of the hanging plank!
+            ctx.lineTo(cx - 28, b.y + b.h + strLen);
+            ctx.moveTo(cx, b.y + b.h - 4);
+            ctx.lineTo(cx + 28, b.y + b.h + strLen);
+          } else {
+            ctx.lineTo(cx, b.y + b.h + strLen);
+          }
+          ctx.stroke();
+          ctx.fillStyle = "#ec4899";
+          ctx.beginPath();
+          ctx.ellipse(cx, cy - 2, b.w / 2, b.h / 2 - 2, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "rgba(255,255,255,0.45)";
+          ctx.beginPath();
+          ctx.ellipse(cx - 6, cy - 10, 5, 8, -0.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Crack indicator when damaged
+        if (!isStaticMat(b.mat) && b.hp < b.maxHp * 0.65) {
+          ctx.strokeStyle = "rgba(0, 0, 0, 0.65)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(cx - b.w * 0.25, cy - b.h * 0.25);
+          ctx.lineTo(cx, cy);
+          ctx.lineTo(cx + b.w * 0.22, cy + b.h * 0.25);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    function drawEnemies() {
+      for (const e of state.enemies) {
+        if (!e.alive) continue;
+        ctx.save();
+        const bob = Math.sin(e.bobPhase) * 1.8;
+        ctx.translate(e.x, e.y + bob);
+
+        const isEmperor = e.type === "emperor";
+        const isKing = e.type === "queen" || isEmperor;
+        const isBossRat = e.type === "hornet";
+        const isShield = e.type === "shield_rat";
+        const isHelmet = e.type === "nest";
+
+        // Subtle aura for Boss Rat, Shield Knight & King/Emperor Rat
+        if (isKing || isBossRat || isShield) {
+          ctx.fillStyle = isEmperor
+            ? "rgba(244, 63, 94, 0.32)"
+            : isKing
+              ? "rgba(251, 191, 36, 0.28)"
+              : isShield
+                ? "rgba(56, 189, 248, 0.2)"
+                : "rgba(248, 113, 113, 0.22)";
+          ctx.beginPath();
+          ctx.arc(0, 0, e.r * 1.35, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Emperor Royal Crimson Cape behind body
+        if (isEmperor) {
+          ctx.fillStyle = "#be123c";
+          ctx.beginPath();
+          ctx.moveTo(-e.r * 0.9, 0);
+          ctx.lineTo(-e.r * 1.28, e.r * 1.05);
+          ctx.lineTo(e.r * 1.28, e.r * 1.05);
+          ctx.lineTo(e.r * 0.9, 0);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Cute curled tail peeking from side
+        ctx.strokeStyle = "#f472b6";
+        ctx.lineWidth = 3;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(e.r * 0.72, e.r * 0.35);
+        ctx.quadraticCurveTo(e.r * 1.25, e.r * 0.15, e.r * 1.1, -e.r * 0.25);
+        ctx.stroke();
+
+        // Big round mouse ears (outer + pink inner)
+        const earColor = isKing ? "#a16207" : isBossRat ? "#64748b" : "#94a3b8";
+        [-1, 1].forEach(side => {
+          ctx.fillStyle = earColor;
+          ctx.beginPath();
+          ctx.arc(side * e.r * 0.68, -e.r * 0.62, e.r * 0.44, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#f9a8d4";
+          ctx.beginPath();
+          ctx.arc(side * e.r * 0.68, -e.r * 0.62, e.r * 0.24, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // Round mouse face/body
+        ctx.fillStyle = isEmperor ? "#eab308" : isKing ? "#ca8a04" : isShield ? "#475569" : isBossRat ? "#64748b" : "#cbd5e1";
+        ctx.strokeStyle = isEmperor ? "#fef08a" : "#334155";
+        ctx.lineWidth = isEmperor ? 2.5 : 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, e.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Pot-Helmet Mouse or Shield Knight Helmet
+        if (isHelmet || isShield) {
+          ctx.fillStyle = isShield ? "#334155" : "#475569";
+          ctx.strokeStyle = isShield ? "#93c5fd" : "#e2e8f0";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, -e.r * 0.15, e.r * 0.96, Math.PI, Math.PI * 2);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = isShield ? "#f43f5e" : "#fbbf24";
+          ctx.beginPath();
+          ctx.arc(0, -e.r * 1.12, isShield ? 5.5 : 4.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Boss Rat red bandana headband
+        if (isBossRat) {
+          ctx.fillStyle = "#dc2626";
+          ctx.fillRect(-e.r * 0.92, -e.r * 0.52, e.r * 1.84, e.r * 0.3);
+        }
+
+        // Eyes (cheeky for normal, fierce for boss/king/shield)
+        ctx.fillStyle = "#0f172a";
+        ctx.beginPath();
+        ctx.arc(-e.r * 0.3, -e.r * 0.08, e.r * 0.14, 0, Math.PI * 2);
+        ctx.arc(e.r * 0.3, -e.r * 0.08, e.r * 0.14, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (isBossRat || isKing || isShield) {
+          ctx.strokeStyle = "#0f172a";
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(-e.r * 0.52, -e.r * 0.32);
+          ctx.lineTo(-e.r * 0.1, -e.r * 0.18);
+          ctx.moveTo(e.r * 0.52, -e.r * 0.32);
+          ctx.lineTo(e.r * 0.1, -e.r * 0.18);
+          ctx.stroke();
+        }
+
+        // Cute pink nose & buck teeth
+        ctx.fillStyle = "#fb7185";
+        ctx.beginPath();
+        ctx.arc(0, e.r * 0.14, e.r * 0.15, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(-e.r * 0.16, e.r * 0.32, e.r * 0.14, e.r * 0.22);
+        ctx.fillRect(e.r * 0.02, e.r * 0.32, e.r * 0.14, e.r * 0.22);
+
+        // Whiskers
+        ctx.strokeStyle = "rgba(15, 23, 42, 0.55)";
+        ctx.lineWidth = 1.4;
+        [-1, 1].forEach(side => {
+          ctx.beginPath();
+          ctx.moveTo(side * e.r * 0.38, e.r * 0.14);
+          ctx.lineTo(side * e.r * 0.92, e.r * 0.06);
+          ctx.moveTo(side * e.r * 0.38, e.r * 0.24);
+          ctx.lineTo(side * e.r * 0.9, e.r * 0.3);
+          ctx.stroke();
+        });
+
+        // Shield Knight Rat heavy iron front shield (LEFT side facing slingshot!)
+        if (isShield) {
+          ctx.fillStyle = "#cbd5e1";
+          ctx.strokeStyle = "#1e293b";
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.ellipse(-e.r * 0.88, 2, 7.5, e.r * 0.95, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = "#38bdf8";
+          ctx.beginPath();
+          ctx.arc(-e.r * 0.92, 2, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // King / Emperor Rat golden crown!
+        if (isKing) {
+          ctx.font = isEmperor ? "28px sans-serif" : "24px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("👑", 0, -e.r - 4);
+        }
+
+        // HP bar for damaged multi-HP mice
+        if (e.hp < e.maxHp) {
+          const bw = e.r * 1.8;
+          ctx.fillStyle = "rgba(0,0,0,0.6)";
+          ctx.fillRect(-bw / 2, -e.r - 12, bw, 5);
+          ctx.fillStyle = "#ef4444";
+          ctx.fillRect(-bw / 2, -e.r - 12, bw * Math.max(0, e.hp / e.maxHp), 5);
+        }
+        ctx.restore();
+      }
+    }
+
+    function render() {
+      ctx.save();
+      ctx.fillStyle = "#0b0e1c";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      const sx = (Math.random() - 0.5) * state.shake;
+      const sy = (Math.random() - 0.5) * state.shake;
+      ctx.translate(offsetX + sx - camX * viewScale, offsetY + sy);
+      ctx.scale(viewScale, viewScale);
+
+      drawBackground();
+      drawBlocks();
+      drawEnemies();
+      drawSlingshotAndAmmo();
+
+      // Previous shot ghost trail for precision micro-aiming
+      if (state.lastShotTrail && state.lastShotTrail.length > 1) {
+        ctx.fillStyle = "rgba(255, 255, 255, 0.24)";
+        state.lastShotTrail.forEach((pt, idx) => {
+          if (idx % 2 === 0) {
+            ctx.beginPath();
+            ctx.arc(pt.x, pt.y, 2.8, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        });
+      }
+
+      // Active flying shots + trails
+      const leadSkillReady = state.phase === "flying" ? state.activeShots.find(sh => sh.alive && !sh.skillUsed) : null;
+      for (const s of state.activeShots) {
+        if (!s.alive) continue;
+        ctx.fillStyle = "rgba(255, 255, 255, 0.55)";
+        s.trail.forEach((pt, idx) => {
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 2 + (idx / s.trail.length) * 3, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        if (s.isBoomerangReturning) {
+          ctx.save();
+          ctx.translate(s.x, s.y);
+          ctx.rotate(s.spinAngle || 0);
+          ctx.strokeStyle = "rgba(56, 189, 248, 0.78)";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, s.r + 5, 0, Math.PI * 1.4);
+          ctx.stroke();
+          drawCatProjectile(0, 0, s.r, s.type, true);
+          ctx.restore();
+        } else {
+          drawCatProjectile(s.x, s.y, s.r, s.type, true);
+        }
+        if (s === leadSkillReady && s.age > 0.12) {
+          const pulse = 0.72 + Math.sin(s.age * 16) * 0.28;
+          ctx.save();
+          ctx.globalAlpha = pulse;
+          ctx.fillStyle = "#fde68a";
+          ctx.font = "900 13px sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("👆 TAP!", s.x, s.y - s.r - 12);
+          ctx.restore();
+        }
+      }
+
+      // UV Lightnings
+      for (const l of state.lightnings) {
+        ctx.strokeStyle = "#e879f9";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(l.x1, l.y1);
+        const mx = (l.x1 + l.x2) / 2 + (Math.random() - 0.5) * 28;
+        const my = (l.y1 + l.y2) / 2 + (Math.random() - 0.5) * 28;
+        ctx.lineTo(mx, my);
+        ctx.lineTo(l.x2, l.y2);
+        ctx.stroke();
+      }
+
+      // Particles
+      for (const p of state.particles) {
+        const alpha = Math.max(0, p.life / p.maxLife);
+        if (p.color === "ring-green" || p.color === "ring-purple") {
+          ctx.strokeStyle = p.color === "ring-green"
+            ? `rgba(74, 222, 128, ${alpha})`
+            : `rgba(192, 132, 252, ${alpha})`;
+          ctx.lineWidth = 6;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r * (1 - alpha * 0.45), 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = p.color;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+      }
+
+      // Float texts
+      for (const f of state.floatTexts) {
+        ctx.globalAlpha = Math.max(0, f.life);
+        ctx.fillStyle = f.color;
+        ctx.font = "900 20px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(f.text, f.x, f.y);
+        ctx.globalAlpha = 1;
+      }
+
+      ctx.restore();
+    }
+
+    /* -------------------- Input Handling (Mouse + Touch) -------------------- */
+    function onPointerDown(e) {
+      ensureAudio();
+      const pt = clientToWorld(e.clientX, e.clientY);
+
+      if (state.phase === "flying") {
+        triggerMidAirSkill();
+        return;
+      }
+
+      if (state.phase === "ready" && state.ammoQueue.length > 0) {
+        const dist = Math.hypot(pt.x - SLING_X, pt.y - SLING_Y);
+        if (dist < 200 || pt.x < 430) {
+          state.dragging = true;
+          updateDragPos(pt.x, pt.y);
+        }
+      }
+    }
+
+    function updateDragPos(wx, wy) {
+      const dx = wx - SLING_X;
+      const dy = wy - SLING_Y;
+      const dist = Math.hypot(dx, dy);
+      if (dist > MAX_PULL) {
+        state.dragX = SLING_X + (dx / dist) * MAX_PULL;
+        state.dragY = SLING_Y + (dy / dist) * MAX_PULL;
+      } else {
+        state.dragX = wx;
+        state.dragY = Math.min(GROUND_Y - 20, wy);
+      }
+    }
+
+    function onPointerMove(e) {
+      if (!state.dragging) return;
+      const pt = clientToWorld(e.clientX, e.clientY);
+      updateDragPos(pt.x, pt.y);
+    }
+
+    function onPointerUp() {
+      if (!state.dragging) return;
+      state.dragging = false;
+      const dx = SLING_X - state.dragX;
+      const dy = SLING_Y - state.dragY;
+      if (Math.hypot(dx, dy) > 20) {
+        launchCurrentShot(dx * LAUNCH_POWER, dy * LAUNCH_POWER);
+      }
+      state.dragX = SLING_X;
+      state.dragY = SLING_Y;
+    }
+
+    canvas.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+
+    /* -------------------- AD Reward Flow (5-sec countdown) -------------------- */
+    function runAdReward(labelEl, waitKey, onComplete) {
+      if (state.adBusy) return;
+      state.adBusy = true;
+      if (AD_DIRECT_URL) {
+        try { window.open(AD_DIRECT_URL, "_blank", "noopener"); } catch (e) {}
+      }
+      let sec = 5;
+      labelEl.textContent = t(waitKey, { s: sec });
+      state.adTimer = setInterval(() => {
+        sec--;
+        if (sec > 0) {
+          labelEl.textContent = t(waitKey, { s: sec });
+        } else {
+          clearInterval(state.adTimer);
+          state.adTimer = null;
+          state.adBusy = false;
+          onComplete();
+          updateHud();
+        }
+      }, 1000);
+    }
+
+    document.getElementById("btnAdAim").addEventListener("click", () => {
+      if (state.proAim || state.adBusy) return;
+      runAdReward(document.getElementById("adAimText"), "adAimWait", () => {
+        state.proAim = true;
+        showToast("🎯 " + t("adAimOn"));
+      });
+    });
+
+    function grantExtraCoilBomb() {
+      state.ammoQueue.unshift("coil");
+      document.getElementById("resultOverlay").classList.add("hidden");
+      state.phase = "ready";
+      state.settleTimer = 0;
+      showToast("🧶 +1 " + I18N[lang].shots.coil.name);
+      updateHud();
+    }
+
+    document.getElementById("btnAdAmmo").addEventListener("click", () => {
+      if (state.adBusy) return;
+      runAdReward(document.getElementById("adAmmoText"), "adAmmoWait", grantExtraCoilBomb);
+    });
+
+    document.getElementById("btnFailAdAmmo").addEventListener("click", () => {
+      if (state.adBusy) return;
+      runAdReward(document.getElementById("failAdAmmoText"), "adAmmoWait", grantExtraCoilBomb);
+    });
+
+    /* -------------------- Stage Map UI (Part 1: 1~100 / Part 2: 101~200) -------------------- */
+    function openStageMap() {
+      state.mapChapter = state.chIdx;
+      state.mapPart = state.chIdx >= 10 ? 1 : 0;
+      renderStageMap();
+      document.getElementById("mapOverlay").classList.remove("hidden");
+    }
+
+    function renderStageMap() {
+      document.getElementById("mapTitle").textContent = t("mapTitle", { s: getTotalStars() });
+      const part = state.mapChapter >= 10 ? 1 : 0;
+      state.mapPart = part;
+      const bP1 = document.getElementById("btnPart1");
+      const bP2 = document.getElementById("btnPart2");
+      if (bP1 && bP2) {
+        bP1.classList.toggle("active", part === 0);
+        bP2.classList.toggle("active", part === 1);
+      }
+
+      const tabs = document.getElementById("chapterTabs");
+      tabs.innerHTML = "";
+      const chStart = part * 10;
+      for (let i = 0; i < 10; i++) {
+        const c = chStart + i;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "ch-tab" + (c === state.mapChapter ? " active" : "");
+        btn.textContent = `Ch.${c + 1}`;
+        btn.addEventListener("click", () => {
+          state.mapChapter = c;
+          renderStageMap();
+        });
+        tabs.appendChild(btn);
+      }
+
+      const chInfo = I18N[lang].chapters[state.mapChapter] || I18N[lang].chapters[0];
+      document.getElementById("chBannerName").textContent = `Ch.${state.mapChapter + 1} · ${chInfo.name}`;
+      document.getElementById("chBannerSub").textContent = chInfo.sub;
+
+      let chStars = 0;
+      const grid = document.getElementById("stageGrid");
+      grid.innerHTML = "";
+      const startNum = state.mapChapter * 10 + 1;
+
+      for (let i = 0; i < 10; i++) {
+        const stNum = startNum + i;
+        const stStars = save.stars[stNum] || 0;
+        chStars += stStars;
+        const locked = !isStageUnlocked(stNum);
+        const isBoss = i === 9;
+
+        const cell = document.createElement("button");
+        cell.type = "button";
+        cell.className = "stage-cell" +
+          (stNum === state.stageNum ? " current" : "") +
+          (isBoss ? " boss" : "") +
+          (locked ? " locked" : "");
+        cell.disabled = locked;
+        cell.innerHTML = `
+          <span class="st-num">${isBoss ? "👑 " : ""}${stNum}</span>
+          <span class="st-stars">${locked ? "🔒" : "★".repeat(stStars) + "☆".repeat(3 - stStars)}</span>
+        `;
+        if (!locked) {
+          cell.addEventListener("click", () => {
+            document.getElementById("startOverlay").classList.add("hidden");
+            loadStage(stNum);
+          });
+        }
+        grid.appendChild(cell);
+      }
+
+      document.getElementById("chBannerStars").textContent = `${chStars} / 30 ★`;
+    }
+
+    document.getElementById("btnPart1").addEventListener("click", () => {
+      state.mapPart = 0;
+      if (state.mapChapter >= 10) state.mapChapter = 0;
+      renderStageMap();
+    });
+
+    document.getElementById("btnPart2").addEventListener("click", () => {
+      state.mapPart = 1;
+      if (state.mapChapter < 10) state.mapChapter = 10;
+      renderStageMap();
+    });
+
+    /* -------------------- Button Bindings -------------------- */
+    document.getElementById("btnStartPlay").addEventListener("click", () => {
+      ensureAudio();
+      document.getElementById("startOverlay").classList.add("hidden");
+      loadStage(save.current || 1);
+    });
+
+    document.getElementById("btnStartMap").addEventListener("click", () => {
+      ensureAudio();
+      openStageMap();
+    });
+
+    document.getElementById("btnMap").addEventListener("click", openStageMap);
+    document.getElementById("btnResultMap").addEventListener("click", openStageMap);
+    document.getElementById("btnCloseMap").addEventListener("click", () => {
+      document.getElementById("mapOverlay").classList.add("hidden");
+    });
+
+
+
+    document.getElementById("btnReset").addEventListener("click", () => loadStage(state.stageNum));
+
+    document.getElementById("btnNextStage").addEventListener("click", () => {
+      if (state.phase === "won" && state.stageNum < TOTAL_STAGES) loadStage(state.stageNum + 1);
+    });
+
+    document.getElementById("btnResultRetry").addEventListener("click", () => {
+      save.retryCount++;
+      persistSave();
+      if (save.retryCount % 10 === 0 && AD_DIRECT_URL) {
+        try { window.open(AD_DIRECT_URL, "_blank", "noopener"); } catch (e) {}
+      }
+      loadStage(state.stageNum);
+    });
+
+    document.getElementById("btnLang").addEventListener("click", () => {
+      lang = lang === "ko" ? "en" : "ko";
+      persistSave();
+      applyTranslations();
+      if (!document.getElementById("mapOverlay").classList.contains("hidden")) {
+        renderStageMap();
+      }
+    });
+
+    function enableSoftwareLandscape() {
+      forceLandscape = true;
+      document.body.classList.add("force-landscape");
+      document.getElementById("rotateOverlay").classList.remove("show");
+      resizeCanvas();
+      // Also opportunistically try native fullscreen/orientation if allowed
+      try {
+        const el = document.documentElement;
+        if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+        if (screen.orientation && screen.orientation.lock) {
+          screen.orientation.lock("landscape").catch(() => {});
+        }
+      } catch (err) {}
+    }
+
+    document.getElementById("btnForceLandscape").addEventListener("click", enableSoftwareLandscape);
+
+    document.getElementById("btnToggleRot").addEventListener("click", () => {
+      if (forceLandscape) {
+        forceLandscape = false;
+        rotateDismissed = true;
+        document.body.classList.remove("force-landscape");
+        resizeCanvas();
+      } else {
+        enableSoftwareLandscape();
+      }
+    });
+
+    document.getElementById("btnDismissRotate").addEventListener("click", () => {
+      rotateDismissed = true;
+      document.getElementById("rotateOverlay").classList.remove("show");
+    });
+
+    document.getElementById("btnMute").addEventListener("click", () => {
+      save.muted = !save.muted;
+      persistSave();
+      updateHud();
+    });
+
+    /* -------------------- Live Animated Shot Tutorial Engine -------------------- */
+    const TUT_ORDER = [
+      { type: "cheese", unlockStage: 1, icon: "🐱" },
+      { type: "coil", unlockStage: 3, icon: "🧶" },
+      { type: "calico", unlockStage: 11, icon: "🐾" },
+      { type: "uv", unlockStage: 21, icon: "🔔" },
+      { type: "chonky", unlockStage: 31, icon: "🐈" },
+      { type: "boomerang", unlockStage: 101, icon: "🪃" }
+    ];
+    let tutActive = false;
+    let tutType = "cheese";
+    let tutTime = 0;
+
+    function openTutorial(type = "cheese", isUnlock = false, stageNum = 1) {
+      tutType = type;
+      tutTime = 0;
+      tutActive = true;
+      document.getElementById("tutBadge").textContent = isUnlock
+        ? t("tutUnlockBadge", { n: stageNum })
+        : t("tutGuideBadge");
+      renderTutInfo();
+      document.getElementById("tutOverlay").classList.remove("hidden");
+    }
+
+    function renderTutInfo() {
+      const info = I18N[lang].shots[tutType] || I18N[lang].shots.cheese;
+      document.getElementById("tutTitle").textContent = info.name;
+      document.getElementById("tutDesc").textContent = info.desc;
+      const tabs = document.getElementById("tutTabs");
+      tabs.innerHTML = "";
+      TUT_ORDER.forEach(item => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "tut-tab" + (item.type === tutType ? " active" : "");
+        btn.textContent = `${item.icon} St.${item.unlockStage}`;
+        btn.addEventListener("click", () => {
+          tutType = item.type;
+          tutTime = 0;
+          renderTutInfo();
+        });
+        tabs.appendChild(btn);
+      });
+    }
+
+    function drawTutorialFrame(dt) {
+      if (!tutActive) return;
+      const tc = document.getElementById("tutCanvas");
+      if (!tc) return;
+      const tctx = tc.getContext("2d");
+      const W = tc.width, H = tc.height;
+      tutTime = (tutTime + Math.min(dt, 0.04)) % 2.6;
+      const p = tutTime; // 0..2.6s loop
+
+      tctx.clearRect(0, 0, W, H);
+      // Ground line
+      tctx.fillStyle = "#262133";
+      tctx.fillRect(0, 122, W, H - 122);
+      tctx.fillStyle = "rgba(255,255,255,0.2)";
+      tctx.fillRect(0, 122, W, 2);
+
+      // Mini Slingshot on left
+      tctx.strokeStyle = "#92400e";
+      tctx.lineWidth = 5;
+      tctx.beginPath();
+      tctx.moveTo(42, 122); tctx.lineTo(42, 92);
+      tctx.moveTo(42, 96); tctx.lineTo(35, 82);
+      tctx.moveTo(42, 96); tctx.lineTo(49, 82);
+      tctx.stroke();
+
+      // Target blocks + mouse on right
+      const hitAt = tutType === "boomerang" ? 1.55 : 1.45;
+      const broken = p > hitAt;
+      if (tutType === "boomerang") {
+        // Steel shield wall in front of the mouse!
+        tctx.fillStyle = "#475569";
+        tctx.strokeStyle = "#cbd5e1";
+        tctx.lineWidth = 1.5;
+        tctx.fillRect(218, 64, 14, 58);
+        tctx.strokeRect(218, 64, 14, 58);
+      }
+      if (!broken) {
+        tctx.fillStyle = tutType === "boomerang" ? "#38bdf8" : (tutType === "coil" || tutType === "chonky" ? "#991b1b" : "#b45309");
+        tctx.strokeStyle = "#451a03";
+        tctx.lineWidth = 1.5;
+        const tx = tutType === "boomerang" ? 245 : 285;
+        tctx.fillRect(tx, 76, 12, 46); tctx.strokeRect(tx, 76, 12, 46);
+        tctx.fillRect(tx + 48, 76, 12, 46); tctx.strokeRect(tx + 48, 76, 12, 46);
+        tctx.fillRect(tx - 3, 66, 66, 10); tctx.strokeRect(tx - 3, 66, 66, 10);
+        // Cute mini mouse inside
+        tctx.fillStyle = "#cbd5e1";
+        tctx.beginPath(); tctx.arc(tx + 30, 110, 10, 0, Math.PI * 2); tctx.fill();
+        tctx.fillStyle = "#f9a8d4";
+        tctx.beginPath(); tctx.arc(tx + 23, 102, 4, 0, Math.PI * 2); tctx.arc(tx + 37, 102, 4, 0, Math.PI * 2); tctx.fill();
+        tctx.fillStyle = "#0f172a";
+        tctx.beginPath(); tctx.arc(tx + 27, 109, 1.8, 0, Math.PI * 2); tctx.arc(tx + 33, 109, 1.8, 0, Math.PI * 2); tctx.fill();
+      } else {
+        // Shattered celebratory particles
+        const ep = Math.min(1, (p - hitAt) / 0.8);
+        const bx = tutType === "boomerang" ? 275 : 315;
+        tctx.globalAlpha = 1 - ep;
+        tctx.fillStyle = tutType === "boomerang" ? "#38bdf8" : "#fbbf24";
+        for (let i = 0; i < 8; i++) {
+          const ang = (i / 8) * Math.PI * 2;
+          tctx.beginPath();
+          tctx.arc(bx + Math.cos(ang) * ep * 48, 95 + Math.sin(ang) * ep * 36, 3.5, 0, Math.PI * 2);
+          tctx.fill();
+        }
+        tctx.globalAlpha = 1;
+      }
+
+      // Trajectory & skill animation using the ACTUAL game projectiles!
+      const isChonky = tutType === "chonky";
+      const isBoom = tutType === "boomerang";
+      const tapAt = isBoom ? 1.15 : isChonky ? 1.15 : 0.85;
+      const vxDemo = isBoom ? 268 : isChonky ? 236 : 185;
+      const vyDemo = isBoom ? 118 : isChonky ? 128 : 115;
+      const gDemo = isBoom ? 88 : isChonky ? 92 : 95;
+      const realRad = isChonky ? 14 : 11;
+
+      // Faint arc guide
+      tctx.fillStyle = "rgba(255,255,255,0.22)";
+      for (let i = 1; i <= 10; i++) {
+        const t0 = i * (tapAt / 10);
+        const ax = 42 + t0 * vxDemo;
+        const ay = 82 - t0 * vyDemo + gDemo * t0 * t0;
+        tctx.beginPath(); tctx.arc(ax, ay, 2, 0, Math.PI * 2); tctx.fill();
+      }
+
+      const sx = 42 + tapAt * vxDemo;
+      const sy = 82 - tapAt * vyDemo + gDemo * tapAt * tapAt;
+
+      // Flash "👆 TAP!" right above the actual tap point
+      if (p >= tapAt - 0.14 && p <= tapAt + 0.35) {
+        tctx.fillStyle = "#fde68a";
+        tctx.font = "900 13px sans-serif";
+        tctx.textAlign = "center";
+        tctx.fillText("👆 TAP!", Math.min(W - 45, sx), Math.max(18, sy - 20));
+      }
+
+      if (p < tapAt) {
+        const px = 42 + p * vxDemo;
+        const py = 82 - p * vyDemo + gDemo * p * p;
+        drawCatProjectile(px, py, realRad, tutType, true, tctx);
+      } else if (p < 1.95) {
+        const dp = p - tapAt;
+        if (tutType === "cheese") {
+          const px = sx + dp * 265;
+          const py = sy + dp * 42;
+          tctx.strokeStyle = "#fb923c"; tctx.lineWidth = 4;
+          tctx.beginPath(); tctx.moveTo(sx, sy); tctx.lineTo(px, py); tctx.stroke();
+          drawCatProjectile(px, py, realRad, "cheese", true, tctx);
+        } else if (tutType === "coil") {
+          const bx = Math.min(310, sx + dp * 220);
+          const by = Math.min(92, sy + dp * 90);
+          if (dp < 0.38) {
+            drawCatProjectile(bx, by, realRad, "coil", true, tctx);
+          } else {
+            const ep = dp - 0.38;
+            const r = Math.min(68, ep * 165);
+            tctx.strokeStyle = `rgba(248,113,113,${Math.max(0, 1 - ep * 1.4)})`;
+            tctx.lineWidth = 5;
+            tctx.beginPath(); tctx.arc(310, 88, r, 0, Math.PI * 2); tctx.stroke();
+            tctx.fillStyle = `rgba(251,191,36,${Math.max(0, 0.55 - ep * 0.8)})`;
+            tctx.fill();
+          }
+        } else if (tutType === "calico") {
+          [-0.24, 0, 0.24].forEach(ang => {
+            const px = sx + Math.cos(ang) * dp * 215;
+            const py = sy + Math.sin(ang) * dp * 215 + dp * 50;
+            drawCatProjectile(px, py, 9.5, "calico", true, tctx);
+          });
+        } else if (tutType === "uv") {
+          const r = Math.min(76, dp * 150);
+          tctx.strokeStyle = `rgba(192,132,252,${Math.max(0, 1 - dp)})`;
+          tctx.lineWidth = 4;
+          tctx.beginPath(); tctx.arc(sx + 55, sy + 10, r, 0, Math.PI * 2); tctx.stroke();
+          tctx.strokeStyle = "#e879f9"; tctx.lineWidth = 2.5;
+          tctx.beginPath(); tctx.moveTo(sx + 55, sy + 10); tctx.lineTo(285, 85); tctx.lineTo(315, 108); tctx.stroke();
+          drawCatProjectile(sx + 55, sy + 10, realRad, "uv", true, tctx);
+        } else if (tutType === "chonky") {
+          // Slams STRAIGHT DOWN onto the brick roof & mouse!
+          const px = sx;
+          const py = Math.min(108, sy + dp * 260);
+          tctx.strokeStyle = "#fbbf24"; tctx.lineWidth = 4;
+          tctx.beginPath(); tctx.moveTo(sx, sy); tctx.lineTo(px, py); tctx.stroke();
+          drawCatProjectile(px, py, realRad, "chonky", true, tctx);
+        } else if (tutType === "boomerang") {
+          // Curves sharply BACKWARDS behind the steel shield!
+          const px = Math.max(235, sx - dp * 210);
+          const py = Math.min(104, sy + dp * 72);
+          tctx.strokeStyle = "#38bdf8"; tctx.lineWidth = 3.5;
+          tctx.beginPath(); tctx.moveTo(sx, sy); tctx.lineTo(px, py); tctx.stroke();
+          drawCatProjectile(px, py, realRad, "boomerang", true, tctx);
+        }
+      }
+    }
+
+    document.getElementById("btnHelp").addEventListener("click", () => openTutorial(state.ammoQueue[0] || "cheese", false, state.stageNum));
+    document.getElementById("btnCloseTut").addEventListener("click", () => {
+      tutActive = false;
+      document.getElementById("tutOverlay").classList.add("hidden");
+    });
+
+    /* -------------------- Main Loop -------------------- */
+    let lastTime = 0;
+    let rafId = null;
+
+    function loop(ts) {
+      const dt = lastTime ? (ts - lastTime) / 1000 : 0.016;
+      lastTime = ts;
+      updatePhysics(dt);
+      render();
+      drawTutorialFrame(dt);
+      rafId = requestAnimationFrame(loop);
+    }
+
+    window.addEventListener("resize", resizeCanvas);
+    window.onload = () => {
+      loadSave();
+      resizeCanvas();
+      applyTranslations();
+      loadStage(save.current || 1);
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(loop);
+    };
+  </script>
+</body>
+</html>
